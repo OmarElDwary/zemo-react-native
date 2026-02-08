@@ -202,7 +202,10 @@ export default function LoginScreen() {
         <View style={styles.footer}>
           <Text style={styles.footerText}>New to Zemo?</Text>
           <Pressable
-            onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push("/create-account");
+            }}
           >
             <Text style={styles.createText}>Create account</Text>
           </Pressable>

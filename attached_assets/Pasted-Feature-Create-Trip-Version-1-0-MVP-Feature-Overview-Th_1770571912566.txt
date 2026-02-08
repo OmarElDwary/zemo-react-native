@@ -1,0 +1,303 @@
+Feature: Create Trip (Version 1.0 – MVP)
+Feature Overview
+
+The Create Trip feature is the core functionality of Zemo Version 1.0. It enables an Organizer (Admin) to set up and manage a structured, multi-passenger trip with multiple pickup and drop-off points using their own vehicles and drivers.
+This feature removes manual coordination, reduces communication errors, and ensures optimized routing before the trip starts.
+
+The trip creation process follows a guided wizard that allows the organizer to define the trip framework first, then collaboratively build the trip by allowing passengers to self-register using a join code.
+
+Objectives
+
+Enable fast and structured trip setup with minimal manual data entry
+
+Reduce location errors by allowing passengers to enter their own pickup/drop-off points
+
+Support single-driver and multi-driver trips
+
+Optimize routes automatically before trip execution
+
+Provide clear visibility for organizers, drivers, and passengers
+
+Actors
+
+Organizer (Admin): Creates and manages the trip
+
+Passenger: Joins the trip using a join code and submits stop details
+
+Driver: Executes the assigned route segment (driver app)
+
+Preconditions
+
+Organizer has a Zemo account (Personal or Business)
+
+Organizer has at least one registered vehicle and driver (My Vehicles)
+
+Passengers have access to the Zemo app or join code
+
+Trip Creation Flow (Admin Side)
+1. Trip Framework Setup
+
+The organizer starts by creating the trip framework without entering passenger details.
+
+The organizer defines:
+
+Trip Name (optional, internal reference)
+
+Trip Type
+
+One-way (Start → End)
+
+Round trip (Start → End → Start)
+
+Starting Hub
+
+Example: Factory, school, office, meeting point
+
+Ending Hub
+
+Example: Residential area, destination city, hotel
+
+Vehicle Assignment
+
+Select one or multiple vehicles from “My Vehicles”
+
+Driver Assignment
+
+Assign one or multiple drivers
+
+For multi-driver trips, each driver is assigned a start and end segment
+
+2. Multi-Driver Configuration (Optional)
+
+For long or geographically wide trips, the organizer can:
+
+Add multiple drivers to the same trip
+
+Assign each driver a specific geographic segment
+
+The system automatically:
+
+Segments the route
+
+Assigns passengers to the nearest driver
+
+Ensures no overlap or gaps
+
+Each driver will only see their assigned segment in the Driver App.
+
+3. Scheduling Options
+
+The organizer selects how and when the trip will run:
+
+Start Immediately
+
+Schedule for Future Date & Time
+
+Save as Draft
+
+Recurring Trip
+
+Daily
+
+Weekly
+
+Monthly
+
+4. Join Code Generation
+
+Once the trip framework is saved:
+
+The system generates a unique Join Code (e.g., TRIP-X8K4M2)
+
+The organizer shares the code via:
+
+WhatsApp groups
+
+Email
+
+SMS
+
+Internal announcements
+
+The trip remains open for passenger requests until the organizer locks it.
+
+Passenger Self-Registration Flow
+5. Join Trip Using Code
+
+Passengers:
+
+Open Zemo App
+
+Select Join Trip
+
+Enter the Join Code
+
+View trip details:
+
+Date & time
+
+Starting & ending hubs
+
+Assigned driver (if available)
+
+6. Passenger Stop Submission
+
+Each passenger enters their own trip details:
+
+Pickup Location
+
+GPS pin or manual address
+
+Drop-off Location
+
+GPS pin or manual address
+
+Phone Number
+
+Auto-detected from account (no manual entry)
+
+Passenger submits a stop request to join the trip.
+
+Route Optimization & Finalization
+7. Intelligent Route Optimization
+
+Before trip execution, Zemo:
+
+Collects all passenger pickup and drop-off points
+
+Analyzes geographic distribution
+
+Generates an optimized route that:
+
+Minimizes distance and time
+
+Avoids backtracking
+
+Respects pickup-before-drop-off logic
+
+Automatically assigns stops to drivers (if multi-driver)
+
+8. Admin Review & Lock
+
+The organizer:
+
+Reviews the generated route
+
+Optionally reorders stops or reassigns drivers
+
+Locks the trip
+
+After locking:
+
+No new passengers can join
+
+Routes are finalized and distributed
+
+Outputs
+
+Each driver receives:
+
+Optimized route for their segment
+
+Ordered list of stops
+
+Passenger contact details
+
+Each passenger receives:
+
+Their stop order
+
+Estimated pickup time
+
+Trip notifications
+
+Use Case Example: Company Employee Transportation
+Scenario
+
+A factory in 10th of Ramadan City transports employees daily from multiple neighborhoods.
+
+Actors
+
+Organizer: HR Manager
+
+Drivers: 2 company drivers
+
+Passengers: 40 employees
+
+Step-by-Step Use Case
+
+HR Manager creates a new trip
+
+Trip Type: One-way
+
+Starting Hub: Factory
+
+Ending Hub: Residential Areas
+
+Scheduling: Daily at 5:00 PM
+
+Assigns:
+
+Driver A (Northern area)
+
+Driver B (Southern area)
+
+Zemo generates a join code
+
+Code: TRIP-K9L3M2
+
+HR shares the code in the company WhatsApp group
+
+Employees join the trip
+
+Each employee enters:
+
+Exact pickup location (home)
+
+Drop-off location
+
+No manual data entry by HR
+
+System optimizes routes
+
+Employees are grouped geographically
+
+Stops are assigned automatically to Driver A or B
+
+HR reviews and locks the trip
+
+Confirms routes
+
+Locks passenger list
+
+On trip day
+
+Drivers receive their routes
+
+Employees receive:
+
+Pickup order
+
+Estimated arrival times
+
+“Driver approaching” notifications
+
+Result
+
+Zero manual passenger data entry
+
+No location confusion
+
+Reduced waiting time
+
+Clear accountability for drivers and passengers
+
+If you want next:
+
+🔹 User Stories + Acceptance Criteria
+
+🔹 Sequence Diagram (Create Trip flow)
+
+🔹 Non-functional requirements for Create Trip
+
+Just tell me 👍

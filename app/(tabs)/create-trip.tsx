@@ -10,16 +10,16 @@ import {
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Feather } from "@expo/vector-icons";
+import { Feather, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useState, useRef } from "react";
+import { useState } from "react";
 import Colors from "@/constants/colors";
 
 type TripType = "one-way" | "round-trip" | null;
 type ScheduleType = "now" | "scheduled" | "draft" | "recurring" | null;
 type RecurringFreq = "daily" | "weekly" | "monthly";
 
-const TOTAL_STEPS = 5;
+const TOTAL_STEPS = 7;
 
 const SAVED_VEHICLES = [
   { id: "1", name: "Toyota Hiace", plate: "ABC 1234", seats: 8 },
@@ -32,6 +32,18 @@ const SAVED_DRIVERS = [
   { id: "3", name: "Khaled Nasser", phone: "+20 1XX XXX 3333" },
 ];
 
+const RECENT_PICKUP_HUBS = [
+  { id: "1", name: "North Factory - Gate 1", address: "12th Industrial Zone, 6th of October" },
+  { id: "2", name: "Zemo University Hub", address: "Main Entrance, Campus East" },
+  { id: "3", name: "Headquarters Office", address: "Smart Village, Building B4" },
+];
+
+const RECENT_DROPOFF_HUBS = [
+  { id: "1", name: "Maadi Residential", address: "Street 9, Maadi, Cairo" },
+  { id: "2", name: "New Cairo Hub", address: "5th Settlement, Near AUC" },
+  { id: "3", name: "Heliopolis Square", address: "Korba, Heliopolis" },
+];
+
 export default function CreateTripTab() {
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
@@ -40,8 +52,8 @@ export default function CreateTripTab() {
 
   const [tripName, setTripName] = useState("");
   const [tripType, setTripType] = useState<TripType>(null);
-  const [startingHub, setStartingHub] = useState("");
-  const [endingHub, setEndingHub] = useState("");
+  const [pickupHub, setPickupHub] = useState("");
+  const [dropoffHub, setDropoffHub] = useState("");
 
   const [selectedVehicles, setSelectedVehicles] = useState<string[]>([]);
   const [selectedDrivers, setSelectedDrivers] = useState<string[]>([]);
@@ -111,8 +123,8 @@ export default function CreateTripTab() {
     setStep(1);
     setTripName("");
     setTripType(null);
-    setStartingHub("");
-    setEndingHub("");
+    setPickupHub("");
+    setDropoffHub("");
     setSelectedVehicles([]);
     setSelectedDrivers([]);
     setScheduleType(null);
@@ -122,11 +134,20 @@ export default function CreateTripTab() {
     setCodeCopied(false);
   };
 
-  const progressWidth = `${(step / TOTAL_STEPS) * 100}%`;
+  const canProceedStep1 = tripType !== null;
+  const canProceedStep2 = pickupHub.trim().length > 0;
+  const canProceedStep3 = dropoffHub.trim().length > 0;
+  const canProceedStep4 = selectedVehicles.length > 0 && selectedDrivers.length > 0;
+  const canProceedStep5 = scheduleType !== null;
 
-  const canProceedStep1 = tripType !== null && startingHub.trim() && endingHub.trim();
-  const canProceedStep2 = selectedVehicles.length > 0 && selectedDrivers.length > 0;
-  const canProceedStep3 = scheduleType !== null;
+  const canProceedForStep = () => {
+    if (step === 1) return canProceedStep1;
+    if (step === 2) return canProceedStep2;
+    if (step === 3) return canProceedStep3;
+    if (step === 4) return canProceedStep4;
+    if (step === 5) return canProceedStep5;
+    return true;
+  };
 
   const renderStep1 = () => (
     <View style={styles.stepContent}>
@@ -191,9 +212,7 @@ export default function CreateTripTab() {
             <Feather
               name="repeat"
               size={22}
-              color={
-                tripType === "round-trip" ? Colors.primary : Colors.textMuted
-              }
+              color={tripType === "round-trip" ? Colors.primary : Colors.textMuted}
             />
             <Text
               style={[
@@ -207,40 +226,94 @@ export default function CreateTripTab() {
           </Pressable>
         </View>
       </View>
+    </View>
+  );
 
-      <View style={styles.formField}>
-        <Text style={styles.fieldLabel}>STARTING HUB</Text>
-        <View style={styles.inputWrap}>
-          <View style={[styles.hubDot, { backgroundColor: Colors.success }]} />
-          <TextInput
-            style={styles.input}
-            placeholder="e.g. Factory, Office, School"
-            placeholderTextColor={Colors.textMuted}
-            value={startingHub}
-            onChangeText={setStartingHub}
-          />
-          <Feather name="map-pin" size={16} color={Colors.textMuted} />
-        </View>
+  const renderHubStep = (
+    title: string,
+    subtitle: string,
+    value: string,
+    setValue: (v: string) => void,
+    placeholder: string,
+    recentHubs: typeof RECENT_PICKUP_HUBS,
+    dotColor: string
+  ) => (
+    <View style={styles.stepContent}>
+      <View style={styles.stepHeader}>
+        <Text style={styles.stepTitle}>{title}</Text>
+        <Text style={styles.stepSubtitle}>{subtitle}</Text>
       </View>
 
-      <View style={styles.formField}>
-        <Text style={styles.fieldLabel}>ENDING HUB</Text>
-        <View style={styles.inputWrap}>
-          <View style={[styles.hubDot, { backgroundColor: Colors.primary }]} />
-          <TextInput
-            style={styles.input}
-            placeholder="e.g. Residential area, Hotel"
-            placeholderTextColor={Colors.textMuted}
-            value={endingHub}
-            onChangeText={setEndingHub}
-          />
-          <Feather name="map-pin" size={16} color={Colors.textMuted} />
+      <View style={styles.hubSearchWrap}>
+        <View style={[styles.hubSearchDot, { backgroundColor: dotColor }]} />
+        <TextInput
+          style={styles.hubSearchInput}
+          placeholder={placeholder}
+          placeholderTextColor={Colors.textMuted}
+          value={value}
+          onChangeText={setValue}
+        />
+        {value.length > 0 && (
+          <Pressable
+            onPress={() => setValue("")}
+            hitSlop={8}
+          >
+            <Feather name="x" size={16} color={Colors.textMuted} />
+          </Pressable>
+        )}
+      </View>
+
+      <Pressable
+        onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+        style={({ pressed }) => [
+          styles.pinOnMapCard,
+          pressed && { opacity: 0.8 },
+        ]}
+      >
+        <MaterialIcons name="my-location" size={28} color={Colors.primary} />
+        <Text style={styles.pinOnMapText}>PIN ON MAP</Text>
+      </Pressable>
+
+      <View style={styles.recentHubsSection}>
+        <Text style={styles.recentHubsLabel}>RECENTLY USED HUBS</Text>
+        <View style={styles.recentHubsList}>
+          {recentHubs.map((hub) => {
+            const isSelected = value === hub.name;
+            return (
+              <Pressable
+                key={hub.id}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setValue(hub.name);
+                }}
+                style={[
+                  styles.recentHubCard,
+                  isSelected && styles.recentHubCardActive,
+                ]}
+              >
+                <View style={[styles.recentHubIcon, isSelected && styles.recentHubIconActive]}>
+                  <Feather
+                    name="map-pin"
+                    size={18}
+                    color={isSelected ? Colors.black : Colors.primary}
+                  />
+                </View>
+                <View style={styles.recentHubInfo}>
+                  <Text style={styles.recentHubName}>{hub.name}</Text>
+                  <Text style={styles.recentHubAddress}>{hub.address}</Text>
+                </View>
+                {isSelected && (
+                  <Feather name="check" size={18} color={Colors.primary} />
+                )}
+              </Pressable>
+            );
+          })}
         </View>
       </View>
     </View>
   );
 
-  const renderStep2 = () => (
+  const renderStep4 = () => (
     <View style={styles.stepContent}>
       <View style={styles.stepHeader}>
         <Text style={styles.stepTitle}>Vehicles & Drivers</Text>
@@ -273,10 +346,7 @@ export default function CreateTripTab() {
                   </Text>
                 </View>
                 <View
-                  style={[
-                    styles.checkbox,
-                    selected && styles.checkboxActive,
-                  ]}
+                  style={[styles.checkbox, selected && styles.checkboxActive]}
                 >
                   {selected && (
                     <Feather name="check" size={14} color={Colors.black} />
@@ -288,9 +358,7 @@ export default function CreateTripTab() {
         </View>
         <Pressable
           style={styles.addNewLink}
-          onPress={() =>
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-          }
+          onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
         >
           <Feather name="plus" size={14} color={Colors.primary} />
           <Text style={styles.addNewText}>Add new vehicle</Text>
@@ -319,10 +387,7 @@ export default function CreateTripTab() {
                   <Text style={styles.selectMeta}>{d.phone}</Text>
                 </View>
                 <View
-                  style={[
-                    styles.checkbox,
-                    selected && styles.checkboxActive,
-                  ]}
+                  style={[styles.checkbox, selected && styles.checkboxActive]}
                 >
                   {selected && (
                     <Feather name="check" size={14} color={Colors.black} />
@@ -334,9 +399,7 @@ export default function CreateTripTab() {
         </View>
         <Pressable
           style={styles.addNewLink}
-          onPress={() =>
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-          }
+          onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
         >
           <Feather name="plus" size={14} color={Colors.primary} />
           <Text style={styles.addNewText}>Add new driver</Text>
@@ -355,7 +418,7 @@ export default function CreateTripTab() {
     </View>
   );
 
-  const renderStep3 = () => (
+  const renderStep5 = () => (
     <View style={styles.stepContent}>
       <View style={styles.stepHeader}>
         <Text style={styles.stepTitle}>Schedule</Text>
@@ -365,30 +428,10 @@ export default function CreateTripTab() {
       <View style={styles.scheduleOptions}>
         {(
           [
-            {
-              type: "now" as const,
-              icon: "zap" as const,
-              label: "Start Now",
-              desc: "Trip starts immediately",
-            },
-            {
-              type: "scheduled" as const,
-              icon: "calendar" as const,
-              label: "Schedule",
-              desc: "Set a future date & time",
-            },
-            {
-              type: "recurring" as const,
-              icon: "repeat" as const,
-              label: "Recurring",
-              desc: "Daily, weekly, or monthly",
-            },
-            {
-              type: "draft" as const,
-              icon: "file-text" as const,
-              label: "Save as Draft",
-              desc: "Finish setup later",
-            },
+            { type: "now" as const, icon: "zap" as const, label: "Start Now", desc: "Trip starts immediately" },
+            { type: "scheduled" as const, icon: "calendar" as const, label: "Schedule", desc: "Set a future date & time" },
+            { type: "recurring" as const, icon: "repeat" as const, label: "Recurring", desc: "Daily, weekly, or monthly" },
+            { type: "draft" as const, icon: "file-text" as const, label: "Save as Draft", desc: "Finish setup later" },
           ] as const
         ).map((opt) => (
           <Pressable
@@ -411,9 +454,7 @@ export default function CreateTripTab() {
               <Feather
                 name={opt.icon}
                 size={20}
-                color={
-                  scheduleType === opt.type ? Colors.black : Colors.primary
-                }
+                color={scheduleType === opt.type ? Colors.black : Colors.primary}
               />
             </View>
             <View style={styles.scheduleInfo}>
@@ -427,15 +468,8 @@ export default function CreateTripTab() {
               </Text>
               <Text style={styles.scheduleDesc}>{opt.desc}</Text>
             </View>
-            <View
-              style={[
-                styles.radio,
-                scheduleType === opt.type && styles.radioActive,
-              ]}
-            >
-              {scheduleType === opt.type && (
-                <View style={styles.radioInner} />
-              )}
+            <View style={[styles.radio, scheduleType === opt.type && styles.radioActive]}>
+              {scheduleType === opt.type && <View style={styles.radioInner} />}
             </View>
           </Pressable>
         ))}
@@ -485,23 +519,14 @@ export default function CreateTripTab() {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   setRecurringFreq(f);
                 }}
-                style={[
-                  styles.freqChip,
-                  recurringFreq === f && styles.freqChipActive,
-                ]}
+                style={[styles.freqChip, recurringFreq === f && styles.freqChipActive]}
               >
-                <Text
-                  style={[
-                    styles.freqText,
-                    recurringFreq === f && styles.freqTextActive,
-                  ]}
-                >
+                <Text style={[styles.freqText, recurringFreq === f && styles.freqTextActive]}>
                   {f.charAt(0).toUpperCase() + f.slice(1)}
                 </Text>
               </Pressable>
             ))}
           </View>
-
           <View style={[styles.formField, { marginTop: 16 }]}>
             <Text style={styles.fieldLabel}>START TIME</Text>
             <View style={styles.inputWrap}>
@@ -521,7 +546,7 @@ export default function CreateTripTab() {
     </View>
   );
 
-  const renderStep4 = () => (
+  const renderStep6 = () => (
     <View style={styles.stepContent}>
       <View style={styles.stepHeader}>
         <Text style={styles.stepTitle}>Join Code</Text>
@@ -533,31 +558,17 @@ export default function CreateTripTab() {
       <View style={styles.codeCard}>
         <Text style={styles.codeLabel}>YOUR TRIP CODE</Text>
         <Text style={styles.codeText}>{joinCode}</Text>
-
         <View style={styles.codeActions}>
           <Pressable
             onPress={copyCode}
-            style={({ pressed }) => [
-              styles.codeActionBtn,
-              pressed && styles.codeActionPressed,
-            ]}
+            style={({ pressed }) => [styles.codeActionBtn, pressed && styles.codeActionPressed]}
           >
-            <Feather
-              name={codeCopied ? "check" : "copy"}
-              size={18}
-              color={Colors.primary}
-            />
-            <Text style={styles.codeActionText}>
-              {codeCopied ? "Copied" : "Copy"}
-            </Text>
+            <Feather name={codeCopied ? "check" : "copy"} size={18} color={Colors.primary} />
+            <Text style={styles.codeActionText}>{codeCopied ? "Copied" : "Copy"}</Text>
           </Pressable>
-
           <Pressable
             onPress={shareCode}
-            style={({ pressed }) => [
-              styles.codeActionBtn,
-              pressed && styles.codeActionPressed,
-            ]}
+            style={({ pressed }) => [styles.codeActionBtn, pressed && styles.codeActionPressed]}
           >
             <Feather name="share-2" size={18} color={Colors.primary} />
             <Text style={styles.codeActionText}>Share</Text>
@@ -568,39 +579,19 @@ export default function CreateTripTab() {
       <View style={styles.shareOptions}>
         <Text style={styles.fieldLabel}>QUICK SHARE</Text>
         <View style={styles.shareRow}>
-          <Pressable
-            onPress={shareCode}
-            style={({ pressed }) => [
-              styles.shareBtn,
-              pressed && styles.shareBtnPressed,
-            ]}
-          >
+          <Pressable onPress={shareCode} style={({ pressed }) => [styles.shareBtn, pressed && styles.shareBtnPressed]}>
             <View style={[styles.shareIconWrap, { backgroundColor: "rgba(74, 222, 128, 0.12)" }]}>
               <Feather name="message-circle" size={20} color={Colors.success} />
             </View>
             <Text style={styles.shareBtnText}>WhatsApp</Text>
           </Pressable>
-
-          <Pressable
-            onPress={shareCode}
-            style={({ pressed }) => [
-              styles.shareBtn,
-              pressed && styles.shareBtnPressed,
-            ]}
-          >
+          <Pressable onPress={shareCode} style={({ pressed }) => [styles.shareBtn, pressed && styles.shareBtnPressed]}>
             <View style={[styles.shareIconWrap, { backgroundColor: "rgba(96, 165, 250, 0.12)" }]}>
               <Feather name="mail" size={20} color="#60A5FA" />
             </View>
             <Text style={styles.shareBtnText}>Email</Text>
           </Pressable>
-
-          <Pressable
-            onPress={shareCode}
-            style={({ pressed }) => [
-              styles.shareBtn,
-              pressed && styles.shareBtnPressed,
-            ]}
-          >
+          <Pressable onPress={shareCode} style={({ pressed }) => [styles.shareBtn, pressed && styles.shareBtnPressed]}>
             <View style={[styles.shareIconWrap, { backgroundColor: "rgba(255, 186, 8, 0.12)" }]}>
               <Feather name="smartphone" size={20} color={Colors.warning} />
             </View>
@@ -620,29 +611,21 @@ export default function CreateTripTab() {
     </View>
   );
 
-  const renderStep5 = () => {
-    const vehicles = SAVED_VEHICLES.filter((v) =>
-      selectedVehicles.includes(v.id)
-    );
-    const drivers = SAVED_DRIVERS.filter((d) =>
-      selectedDrivers.includes(d.id)
-    );
+  const renderStep7 = () => {
+    const vehicles = SAVED_VEHICLES.filter((v) => selectedVehicles.includes(v.id));
+    const drivers = SAVED_DRIVERS.filter((d) => selectedDrivers.includes(d.id));
 
     return (
       <View style={styles.stepContent}>
         <View style={styles.stepHeader}>
           <Text style={styles.stepTitle}>Review Trip</Text>
-          <Text style={styles.stepSubtitle}>
-            Confirm everything looks good
-          </Text>
+          <Text style={styles.stepSubtitle}>Confirm everything looks good</Text>
         </View>
 
         <View style={styles.reviewCard}>
           <View style={styles.reviewSection}>
             <Text style={styles.reviewLabel}>TRIP</Text>
-            <Text style={styles.reviewValue}>
-              {tripName || "Unnamed Trip"}
-            </Text>
+            <Text style={styles.reviewValue}>{tripName || "Unnamed Trip"}</Text>
             <Text style={styles.reviewMeta}>
               {tripType === "round-trip" ? "Round Trip" : "One-way"}
             </Text>
@@ -654,23 +637,13 @@ export default function CreateTripTab() {
             <Text style={styles.reviewLabel}>ROUTE</Text>
             <View style={styles.reviewRoute}>
               <View style={styles.reviewRouteItem}>
-                <View
-                  style={[
-                    styles.reviewDot,
-                    { backgroundColor: Colors.success },
-                  ]}
-                />
-                <Text style={styles.reviewValue}>{startingHub}</Text>
+                <View style={[styles.reviewDot, { backgroundColor: Colors.success }]} />
+                <Text style={styles.reviewValue}>{pickupHub}</Text>
               </View>
               <View style={styles.reviewRouteLine} />
               <View style={styles.reviewRouteItem}>
-                <View
-                  style={[
-                    styles.reviewDot,
-                    { backgroundColor: Colors.primary },
-                  ]}
-                />
-                <Text style={styles.reviewValue}>{endingHub}</Text>
+                <View style={[styles.reviewDot, { backgroundColor: Colors.primary }]} />
+                <Text style={styles.reviewValue}>{dropoffHub}</Text>
               </View>
             </View>
           </View>
@@ -691,9 +664,7 @@ export default function CreateTripTab() {
           <View style={styles.reviewSection}>
             <Text style={styles.reviewLabel}>DRIVERS</Text>
             {drivers.map((d) => (
-              <Text key={d.id} style={styles.reviewValue}>
-                {d.name}
-              </Text>
+              <Text key={d.id} style={styles.reviewValue}>{d.name}</Text>
             ))}
           </View>
 
@@ -716,9 +687,7 @@ export default function CreateTripTab() {
 
           <View style={styles.reviewSection}>
             <Text style={styles.reviewLabel}>JOIN CODE</Text>
-            <Text style={[styles.reviewValue, { color: Colors.primary }]}>
-              {joinCode}
-            </Text>
+            <Text style={[styles.reviewValue, { color: Colors.primary }]}>{joinCode}</Text>
           </View>
         </View>
       </View>
@@ -730,10 +699,7 @@ export default function CreateTripTab() {
       <View style={styles.container}>
         <StatusBar style="light" />
         <View
-          style={[
-            styles.successScreen,
-            { paddingTop: (insets.top || webTopInset) + 40 },
-          ]}
+          style={[styles.successScreen, { paddingTop: (insets.top || webTopInset) + 40 }]}
         >
           <View style={styles.successIconWrap}>
             <Feather name="check" size={40} color={Colors.black} />
@@ -748,14 +714,8 @@ export default function CreateTripTab() {
             <Text style={styles.successCode}>{joinCode}</Text>
             <View style={styles.successCodeActions}>
               <Pressable onPress={copyCode} style={styles.successActionBtn}>
-                <Feather
-                  name={codeCopied ? "check" : "copy"}
-                  size={18}
-                  color={Colors.primary}
-                />
-                <Text style={styles.successActionText}>
-                  {codeCopied ? "Copied" : "Copy Code"}
-                </Text>
+                <Feather name={codeCopied ? "check" : "copy"} size={18} color={Colors.primary} />
+                <Text style={styles.successActionText}>{codeCopied ? "Copied" : "Copy Code"}</Text>
               </Pressable>
               <Pressable onPress={shareCode} style={styles.successActionBtn}>
                 <Feather name="share-2" size={18} color={Colors.primary} />
@@ -766,10 +726,7 @@ export default function CreateTripTab() {
 
           <Pressable
             onPress={resetForm}
-            style={({ pressed }) => [
-              styles.newTripBtn,
-              pressed && styles.newTripBtnPressed,
-            ]}
+            style={({ pressed }) => [styles.newTripBtn, pressed && styles.newTripBtnPressed]}
           >
             <Feather name="plus" size={18} color={Colors.primary} />
             <Text style={styles.newTripBtnText}>Create Another Trip</Text>
@@ -779,16 +736,13 @@ export default function CreateTripTab() {
     );
   }
 
+  const stepTitles = ["Trip Details", "Pickup Hub", "Drop-off Hub", "Vehicles", "Schedule", "Join Code", "Review"];
+
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
 
-      <View
-        style={[
-          styles.header,
-          { paddingTop: (insets.top || webTopInset) + 8 },
-        ]}
-      >
+      <View style={[styles.header, { paddingTop: (insets.top || webTopInset) + 8 }]}>
         {step > 1 ? (
           <Pressable onPress={goBack} style={styles.headerBtn} hitSlop={12}>
             <Feather name="arrow-left" size={22} color={Colors.text} />
@@ -797,12 +751,19 @@ export default function CreateTripTab() {
           <View style={styles.headerBtn} />
         )}
         <View style={styles.progressContainer}>
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: progressWidth }]} />
+          <Text style={styles.headerTitle}>{stepTitles[step - 1]}</Text>
+          <View style={styles.progressSegments}>
+            {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
+              <View
+                key={i}
+                style={[
+                  styles.progressSegment,
+                  i < step && styles.progressSegmentActive,
+                  i === step - 1 && styles.progressSegmentCurrent,
+                ]}
+              />
+            ))}
           </View>
-          <Text style={styles.stepIndicator}>
-            Step {step} of {TOTAL_STEPS}
-          </Text>
         </View>
         <View style={styles.headerBtn} />
       </View>
@@ -814,52 +775,57 @@ export default function CreateTripTab() {
         keyboardShouldPersistTaps="handled"
       >
         {step === 1 && renderStep1()}
-        {step === 2 && renderStep2()}
-        {step === 3 && renderStep3()}
+        {step === 2 &&
+          renderHubStep(
+            "Where does it start?",
+            "Set the main pickup point or hub for this trip.",
+            pickupHub,
+            setPickupHub,
+            "Search for pickup location...",
+            RECENT_PICKUP_HUBS,
+            Colors.success
+          )}
+        {step === 3 &&
+          renderHubStep(
+            "Where does it end?",
+            "Set the main drop-off point or hub for this trip.",
+            dropoffHub,
+            setDropoffHub,
+            "Search for drop-off location...",
+            RECENT_DROPOFF_HUBS,
+            Colors.primary
+          )}
         {step === 4 && renderStep4()}
         {step === 5 && renderStep5()}
+        {step === 6 && renderStep6()}
+        {step === 7 && renderStep7()}
       </ScrollView>
 
       <View
         style={[
           styles.bottomBar,
-          {
-            paddingBottom:
-              Platform.OS === "web"
-                ? 10
-                : Math.max(insets.bottom, 16),
-          },
+          { paddingBottom: Platform.OS === "web" ? 10 : Math.max(insets.bottom, 16) },
         ]}
       >
         {step < TOTAL_STEPS ? (
           <Pressable
             onPress={goNext}
-            disabled={
-              (step === 1 && !canProceedStep1) ||
-              (step === 2 && !canProceedStep2) ||
-              (step === 3 && !canProceedStep3)
-            }
+            disabled={!canProceedForStep()}
             style={({ pressed }) => [
               styles.nextBtn,
               pressed && styles.nextBtnPressed,
-              ((step === 1 && !canProceedStep1) ||
-                (step === 2 && !canProceedStep2) ||
-                (step === 3 && !canProceedStep3)) &&
-                styles.nextBtnDisabled,
+              !canProceedForStep() && styles.nextBtnDisabled,
             ]}
           >
             <Text style={styles.nextBtnText}>
-              {step === 4 ? "Review Trip" : "Continue"}
+              {step === 6 ? "Review Trip" : "Continue"}
             </Text>
             <Feather name="arrow-right" size={18} color={Colors.black} />
           </Pressable>
         ) : (
           <Pressable
             onPress={handleCreate}
-            style={({ pressed }) => [
-              styles.nextBtn,
-              pressed && styles.nextBtnPressed,
-            ]}
+            style={({ pressed }) => [styles.nextBtn, pressed && styles.nextBtnPressed]}
           >
             <Feather name="check" size={18} color={Colors.black} />
             <Text style={styles.nextBtnText}>Create Trip</Text>
@@ -880,7 +846,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 16,
     paddingBottom: 12,
-    gap: 12,
+    gap: 8,
   },
   headerBtn: {
     width: 44,
@@ -889,26 +855,33 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  headerTitle: {
+    fontSize: 17,
+    fontFamily: "Outfit_600SemiBold",
+    color: Colors.text,
+    textAlign: "center",
+  },
   progressContainer: {
     flex: 1,
-    gap: 6,
+    gap: 8,
+    alignItems: "center",
   },
-  progressTrack: {
-    height: 4,
+  progressSegments: {
+    flexDirection: "row",
+    gap: 4,
+    width: "100%",
+  },
+  progressSegment: {
+    flex: 1,
+    height: 3,
+    borderRadius: 1.5,
     backgroundColor: Colors.surface,
-    borderRadius: 2,
-    overflow: "hidden",
   },
-  progressFill: {
-    height: 4,
+  progressSegmentActive: {
     backgroundColor: Colors.primary,
-    borderRadius: 2,
   },
-  stepIndicator: {
-    fontSize: 12,
-    fontFamily: "Outfit_500Medium",
-    color: Colors.textMuted,
-    textAlign: "center",
+  progressSegmentCurrent: {
+    backgroundColor: Colors.primary,
   },
   scroll: {
     flex: 1,
@@ -959,11 +932,6 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_400Regular",
     color: Colors.text,
   },
-  hubDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
   typeRow: {
     flexDirection: "row",
     gap: 12,
@@ -992,6 +960,97 @@ const styles = StyleSheet.create({
   },
   typeDesc: {
     fontSize: 12,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textMuted,
+  },
+  hubSearchWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.surface,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    height: 56,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  hubSearchDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+  },
+  hubSearchInput: {
+    flex: 1,
+    fontSize: 15,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.text,
+  },
+  pinOnMapCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    paddingVertical: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderStyle: "dashed",
+  },
+  pinOnMapText: {
+    fontSize: 12,
+    fontFamily: "Outfit_600SemiBold",
+    color: Colors.textMuted,
+    letterSpacing: 1.5,
+  },
+  recentHubsSection: {
+    gap: 12,
+  },
+  recentHubsLabel: {
+    fontSize: 11,
+    fontFamily: "Outfit_600SemiBold",
+    color: Colors.textMuted,
+    letterSpacing: 1.2,
+    marginLeft: 2,
+  },
+  recentHubsList: {
+    gap: 10,
+  },
+  recentHubCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.surface,
+    borderRadius: 14,
+    padding: 16,
+    gap: 14,
+    borderWidth: 1.5,
+    borderColor: "transparent",
+  },
+  recentHubCardActive: {
+    borderColor: Colors.primary,
+    backgroundColor: "rgba(255, 107, 53, 0.04)",
+  },
+  recentHubIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "rgba(255, 107, 53, 0.1)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  recentHubIconActive: {
+    backgroundColor: Colors.primary,
+  },
+  recentHubInfo: {
+    flex: 1,
+    gap: 3,
+  },
+  recentHubName: {
+    fontSize: 15,
+    fontFamily: "Outfit_600SemiBold",
+    color: Colors.text,
+  },
+  recentHubAddress: {
+    fontSize: 13,
     fontFamily: "Outfit_400Regular",
     color: Colors.textMuted,
   },

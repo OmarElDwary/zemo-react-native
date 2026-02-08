@@ -17,7 +17,7 @@ Zemo is a cross-platform transportation coordination app built with Expo (React 
 
 ### Key Data Structures
 - **StopPoint**: `{ id, name, type: "pickup" | "dropoff" | "rest", riderName, riderPhone, order }`
-- **DriverAssignment**: `{ driverId, vehicleId, segmentFrom, segmentTo }`
+- **DriverAssignment**: `{ id, driverPhone, vehicleId, segmentFrom, segmentTo }`
 - Route segments derived from: pickupHub + stopPoints + dropoffHub
 
 ## User Preferences

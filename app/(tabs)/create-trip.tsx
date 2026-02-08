@@ -904,7 +904,6 @@ export default function CreateTripTab() {
 
   const renderReview = () => {
     const vehicles = SAVED_VEHICLES.filter((v) => selectedVehicles.includes(v.id));
-    const drivers = SAVED_DRIVERS.filter((d) => selectedDrivers.includes(d.id));
 
     return (
       <View style={styles.stepContent}>
@@ -965,16 +964,15 @@ export default function CreateTripTab() {
 
           <View style={styles.reviewSection}>
             <Text style={styles.reviewLabel}>DRIVER ASSIGNMENTS</Text>
-            {drivers.map((d) => {
-              const assignment = driverAssignments.find((a) => a.driverId === d.id);
-              const vehicle = assignment ? SAVED_VEHICLES.find((v) => v.id === assignment.vehicleId) : null;
+            {driverAssignments.map((assignment) => {
+              const vehicle = SAVED_VEHICLES.find((v) => v.id === assignment.vehicleId);
               return (
-                <View key={d.id} style={styles.reviewDriverRow}>
-                  <Text style={styles.reviewValue}>{d.name}</Text>
+                <View key={assignment.id} style={styles.reviewDriverRow}>
+                  <Text style={styles.reviewValue}>{assignment.driverPhone}</Text>
                   {vehicle && (
                     <Text style={styles.reviewMeta}>
                       {vehicle.name}
-                      {assignment?.segmentFrom && assignment?.segmentTo
+                      {assignment.segmentFrom && assignment.segmentTo
                         ? ` | ${assignment.segmentFrom} \u2192 ${assignment.segmentTo}`
                         : ""}
                     </Text>
@@ -1202,8 +1200,8 @@ const styles = StyleSheet.create({
   selectMeta: { fontSize: 13, fontFamily: "Outfit_400Regular", color: Colors.textMuted },
   checkbox: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },
   checkboxActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  addNewLink: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "center", paddingVertical: 10, paddingHorizontal: 16, marginTop: 4 },
-  addNewText: { fontSize: 14, fontFamily: "Outfit_500Medium", color: Colors.primary },
+  addDriverSection: { gap: 10 },
+  duplicatePhoneText: { fontSize: 12, fontFamily: "Outfit_400Regular", color: Colors.error, marginTop: 2 },
 
   assignmentPreview: { fontSize: 12, fontFamily: "Outfit_400Regular", color: Colors.primary, marginTop: 2 },
 

@@ -25,6 +25,7 @@ function RootLayoutNav() {
       <Stack.Screen name="forgot-password" />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="trip/[id]" />
+      <Stack.Screen name="my-vehicle" />
     </Stack>
   );
 }

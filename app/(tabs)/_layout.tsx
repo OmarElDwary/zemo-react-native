@@ -20,9 +20,9 @@ export default function TabLayout() {
           backgroundColor: Colors.background,
           borderTopColor: Colors.border,
           borderTopWidth: 1,
-          height: Platform.OS === "web" ? 84 : 88,
-          paddingTop: 8,
-          paddingBottom: Platform.OS === "web" ? 34 : undefined,
+          height: Platform.OS === "web" ? 70 : 88,
+          paddingTop: 6,
+          paddingBottom: Platform.OS === "web" ? 10 : undefined,
         },
       }}
     >

@@ -27,7 +27,7 @@ const MENU_SECTIONS = [
     items: [
       { icon: "map" as const, label: "Trip History", route: "/trip-history" },
       { icon: "star" as const, label: "Saved Routes", route: "/saved-routes" },
-      { icon: "truck" as const, label: "Driver Mode", route: "/driver-mode" },
+      { icon: "truck" as const, label: "My Vehicles", route: "/my-vehicle" },
     ],
   },
   {
@@ -96,9 +96,12 @@ export default function ProfileTab() {
               {section.items.map((item, i) => (
                 <Pressable
                   key={item.label}
-                  onPress={() =>
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-                  }
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    if ("route" in item && item.route) {
+                      router.push(item.route as any);
+                    }
+                  }}
                   style={({ pressed }) => [
                     styles.menuItem,
                     i < section.items.length - 1 && styles.menuItemBorder,

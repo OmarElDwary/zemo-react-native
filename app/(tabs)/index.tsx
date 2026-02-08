@@ -105,16 +105,19 @@ export default function HomeTab() {
           </Pressable>
 
           <Pressable
-            onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push("/my-vehicle");
+            }}
             style={({ pressed }) => [
               styles.quickAction,
               pressed && styles.quickActionPressed,
             ]}
           >
             <View style={[styles.quickIconWrap, { backgroundColor: "rgba(255, 186, 8, 0.12)" }]}>
-              <Feather name="navigation" size={22} color={Colors.warning} />
+              <Feather name="truck" size={22} color={Colors.warning} />
             </View>
-            <Text style={styles.quickLabel}>Track</Text>
+            <Text style={styles.quickLabel}>My Vehicle</Text>
           </Pressable>
         </View>
 

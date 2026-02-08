@@ -13,7 +13,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useState, useRef } from "react";
-import * as Clipboard from "expo-clipboard";
 import Colors from "@/constants/colors";
 
 type TripType = "one-way" | "round-trip" | null;
@@ -84,7 +83,11 @@ export default function CreateTripTab() {
   };
 
   const copyCode = async () => {
-    await Clipboard.setStringAsync(joinCode);
+    try {
+      if (Platform.OS === "web" && navigator?.clipboard) {
+        await navigator.clipboard.writeText(joinCode);
+      }
+    } catch {}
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setCodeCopied(true);
     setTimeout(() => setCodeCopied(false), 2000);

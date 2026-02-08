@@ -23,7 +23,8 @@ function RootLayoutNav() {
       <Stack.Screen name="login" />
       <Stack.Screen name="create-account" />
       <Stack.Screen name="forgot-password" />
-      <Stack.Screen name="home" />
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="trip/[id]" />
     </Stack>
   );
 }

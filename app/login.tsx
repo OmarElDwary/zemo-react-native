@@ -73,7 +73,7 @@ export default function LoginScreen() {
     setTimeout(() => {
       setIsLoading(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.replace("/home");
+      router.replace("/(tabs)");
     }, 1500);
   };
 

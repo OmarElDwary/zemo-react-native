@@ -18,12 +18,14 @@ import Colors from "@/constants/colors";
 type TripType = "one-way" | "round-trip" | null;
 type ScheduleType = "now" | "scheduled" | "draft" | "recurring" | null;
 type RecurringFreq = "daily" | "weekly" | "monthly";
-type StopPointType = "pickup" | "rest";
+type StopPointType = "pickup" | "dropoff" | "rest";
 
 interface StopPoint {
   id: string;
   name: string;
   type: StopPointType;
+  riderName: string;
+  riderPhone: string;
   order: number;
 }
 
@@ -73,6 +75,8 @@ export default function CreateTripTab() {
   const [stopPoints, setStopPoints] = useState<StopPoint[]>([]);
   const [newStopName, setNewStopName] = useState("");
   const [newStopType, setNewStopType] = useState<StopPointType>("pickup");
+  const [newRiderName, setNewRiderName] = useState("");
+  const [newRiderPhone, setNewRiderPhone] = useState("");
 
   const [selectedVehicles, setSelectedVehicles] = useState<string[]>([]);
   const [selectedDrivers, setSelectedDrivers] = useState<string[]>([]);
@@ -148,15 +152,30 @@ export default function CreateTripTab() {
     );
   };
 
+  const canAddStop = () => {
+    if (!newStopName.trim()) return false;
+    if ((newStopType === "pickup" || newStopType === "dropoff") && (!newRiderName.trim() || !newRiderPhone.trim())) return false;
+    return true;
+  };
+
   const addStopPoint = () => {
-    if (!newStopName.trim()) return;
+    if (!canAddStop()) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const id = Date.now().toString() + Math.random().toString(36).substr(2, 4);
     setStopPoints((prev) => [
       ...prev,
-      { id, name: newStopName.trim(), type: newStopType, order: prev.length + 1 },
+      {
+        id,
+        name: newStopName.trim(),
+        type: newStopType,
+        riderName: (newStopType === "pickup" || newStopType === "dropoff") ? newRiderName.trim() : "",
+        riderPhone: (newStopType === "pickup" || newStopType === "dropoff") ? newRiderPhone.trim() : "",
+        order: prev.length + 1,
+      },
     ]);
     setNewStopName("");
+    setNewRiderName("");
+    setNewRiderPhone("");
   };
 
   const removeStopPoint = (id: string) => {
@@ -196,6 +215,8 @@ export default function CreateTripTab() {
     setStopPoints([]);
     setNewStopName("");
     setNewStopType("pickup");
+    setNewRiderName("");
+    setNewRiderPhone("");
     setSelectedVehicles([]);
     setSelectedDrivers([]);
     setDriverAssignments([]);
@@ -319,12 +340,26 @@ export default function CreateTripTab() {
     </View>
   );
 
+  const getStopDotColor = (type: StopPointType) => {
+    if (type === "pickup") return Colors.accent;
+    if (type === "dropoff") return "#60A5FA";
+    return Colors.textMuted;
+  };
+
+  const getStopLabel = (type: StopPointType) => {
+    if (type === "pickup") return "Pickup";
+    if (type === "dropoff") return "Drop-off";
+    return "Rest";
+  };
+
+  const needsRiderInfo = newStopType === "pickup" || newStopType === "dropoff";
+
   const renderStopPoints = () => (
     <View style={styles.stepContent}>
       <View style={styles.stepHeader}>
         <Text style={styles.stepTitle}>Stop Points</Text>
         <Text style={styles.stepSubtitle}>
-          Add intermediate stops along the route - pickup points for riders without the app, or rest stops on long trips.
+          Add intermediate stops along the route - pickup or drop-off points for riders, or rest stops on long trips.
         </Text>
       </View>
 
@@ -334,15 +369,18 @@ export default function CreateTripTab() {
           <Text style={styles.routePreviewText}>{pickupHub}</Text>
           <Text style={styles.routePreviewTag}>START</Text>
         </View>
-        {stopPoints.map((sp, i) => (
+        {stopPoints.map((sp) => (
           <View key={sp.id}>
             <View style={styles.routePreviewLine} />
             <View style={styles.routePreviewItem}>
-              <View style={[styles.routePreviewDot, { backgroundColor: sp.type === "pickup" ? Colors.accent : Colors.textMuted }]} />
+              <View style={[styles.routePreviewDot, { backgroundColor: getStopDotColor(sp.type) }]} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.routePreviewText}>{sp.name}</Text>
                 <Text style={styles.routePreviewType}>
-                  {sp.type === "pickup" ? "Pickup stop" : "Rest stop"}
+                  {getStopLabel(sp.type)}
+                  {(sp.type === "pickup" || sp.type === "dropoff") && sp.riderName
+                    ? ` \u00B7 ${sp.riderName}`
+                    : ""}
                 </Text>
               </View>
               <Pressable onPress={() => removeStopPoint(sp.id)} hitSlop={8}>
@@ -363,26 +401,70 @@ export default function CreateTripTab() {
         <Text style={styles.fieldLabel}>ADD A STOP</Text>
         <View style={styles.stopTypeRow}>
           <Pressable
-            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setNewStopType("pickup"); }}
+            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setNewStopType("pickup"); setNewRiderName(""); setNewRiderPhone(""); }}
             style={[styles.stopTypeChip, newStopType === "pickup" && styles.stopTypeChipActive]}
           >
-            <Feather name="users" size={14} color={newStopType === "pickup" ? Colors.black : Colors.textMuted} />
+            <Feather name="log-in" size={14} color={newStopType === "pickup" ? Colors.black : Colors.textMuted} />
             <Text style={[styles.stopTypeText, newStopType === "pickup" && styles.stopTypeTextActive]}>Pickup</Text>
           </Pressable>
           <Pressable
-            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setNewStopType("rest"); }}
+            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setNewStopType("dropoff"); setNewRiderName(""); setNewRiderPhone(""); }}
+            style={[styles.stopTypeChip, newStopType === "dropoff" && styles.stopTypeChipActive]}
+          >
+            <Feather name="log-out" size={14} color={newStopType === "dropoff" ? Colors.black : Colors.textMuted} />
+            <Text style={[styles.stopTypeText, newStopType === "dropoff" && styles.stopTypeTextActive]}>Drop-off</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setNewStopType("rest"); setNewRiderName(""); setNewRiderPhone(""); }}
             style={[styles.stopTypeChip, newStopType === "rest" && styles.stopTypeChipActive]}
           >
             <Feather name="coffee" size={14} color={newStopType === "rest" ? Colors.black : Colors.textMuted} />
             <Text style={[styles.stopTypeText, newStopType === "rest" && styles.stopTypeTextActive]}>Rest</Text>
           </Pressable>
         </View>
+
+        {needsRiderInfo && (
+          <View style={styles.riderInfoCard}>
+            <View style={styles.riderInfoHeader}>
+              <Feather name="user" size={14} color={Colors.primary} />
+              <Text style={styles.riderInfoTitle}>Rider Details</Text>
+            </View>
+            <View style={styles.riderFieldRow}>
+              <View style={[styles.riderField, { flex: 1 }]}>
+                <View style={styles.riderInputWrap}>
+                  <Feather name="user" size={14} color={Colors.textMuted} />
+                  <TextInput
+                    style={styles.riderInput}
+                    placeholder="Rider name"
+                    placeholderTextColor={Colors.textMuted}
+                    value={newRiderName}
+                    onChangeText={setNewRiderName}
+                  />
+                </View>
+              </View>
+              <View style={[styles.riderField, { flex: 1 }]}>
+                <View style={styles.riderInputWrap}>
+                  <Feather name="phone" size={14} color={Colors.textMuted} />
+                  <TextInput
+                    style={styles.riderInput}
+                    placeholder="Phone number"
+                    placeholderTextColor={Colors.textMuted}
+                    value={newRiderPhone}
+                    onChangeText={setNewRiderPhone}
+                    keyboardType="phone-pad"
+                  />
+                </View>
+              </View>
+            </View>
+          </View>
+        )}
+
         <View style={styles.addStopRow}>
           <View style={styles.addStopInputWrap}>
             <Feather name="map-pin" size={16} color={Colors.textMuted} />
             <TextInput
               style={styles.addStopInput}
-              placeholder="Enter stop name or location"
+              placeholder={needsRiderInfo ? "Enter location for this stop" : "Enter rest stop location"}
               placeholderTextColor={Colors.textMuted}
               value={newStopName}
               onChangeText={setNewStopName}
@@ -391,8 +473,9 @@ export default function CreateTripTab() {
           </View>
           <Pressable
             onPress={addStopPoint}
-            disabled={!newStopName.trim()}
-            style={[styles.addStopBtn, !newStopName.trim() && { opacity: 0.4 }]}
+            disabled={!canAddStop()}
+            accessibilityState={{ disabled: !canAddStop() }}
+            style={[styles.addStopBtn, !canAddStop() && styles.addStopBtnDisabled]}
           >
             <Feather name="plus" size={20} color={Colors.black} />
           </Pressable>
@@ -815,10 +898,14 @@ export default function CreateTripTab() {
                 <View key={sp.id}>
                   <View style={styles.reviewRouteLine} />
                   <View style={styles.reviewRouteItem}>
-                    <View style={[styles.reviewDot, { backgroundColor: sp.type === "pickup" ? Colors.accent : Colors.textMuted }]} />
+                    <View style={[styles.reviewDot, { backgroundColor: getStopDotColor(sp.type) }]} />
                     <View>
                       <Text style={styles.reviewValue}>{sp.name}</Text>
-                      <Text style={styles.reviewMeta}>{sp.type === "pickup" ? "Pickup" : "Rest"}</Text>
+                      <Text style={styles.reviewMeta}>
+                        {getStopLabel(sp.type)}
+                        {sp.riderName ? ` \u00B7 ${sp.riderName}` : ""}
+                        {sp.riderPhone ? ` \u00B7 ${sp.riderPhone}` : ""}
+                      </Text>
                     </View>
                   </View>
                 </View>
@@ -1057,10 +1144,18 @@ const styles = StyleSheet.create({
   stopTypeChipActive: { backgroundColor: Colors.primary },
   stopTypeText: { fontSize: 14, fontFamily: "Outfit_500Medium", color: Colors.textMuted },
   stopTypeTextActive: { color: Colors.black },
+  riderInfoCard: { backgroundColor: Colors.surface, borderRadius: 14, padding: 14, gap: 10, borderWidth: 1, borderColor: Colors.border },
+  riderInfoHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
+  riderInfoTitle: { fontSize: 13, fontFamily: "Outfit_600SemiBold", color: Colors.primary },
+  riderFieldRow: { flexDirection: "row", gap: 10 },
+  riderField: { gap: 4 },
+  riderInputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.background, borderRadius: 10, paddingHorizontal: 12, height: 44, gap: 8, borderWidth: 1, borderColor: Colors.border },
+  riderInput: { flex: 1, fontSize: 14, fontFamily: "Outfit_400Regular", color: Colors.text },
   addStopRow: { flexDirection: "row", gap: 10 },
   addStopInputWrap: { flex: 1, flexDirection: "row", alignItems: "center", backgroundColor: Colors.surface, borderRadius: 12, paddingHorizontal: 16, height: 50, gap: 10, borderWidth: 1, borderColor: Colors.border },
   addStopInput: { flex: 1, fontSize: 15, fontFamily: "Outfit_400Regular", color: Colors.text },
   addStopBtn: { width: 50, height: 50, borderRadius: 12, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center" },
+  addStopBtnDisabled: { opacity: 0.4 },
   emptyStopsCard: { flexDirection: "row", alignItems: "flex-start", gap: 10, backgroundColor: "rgba(255, 107, 53, 0.08)", borderRadius: 12, padding: 14 },
   emptyStopsText: { flex: 1, fontSize: 13, fontFamily: "Outfit_400Regular", color: Colors.textSecondary, lineHeight: 19 },
 

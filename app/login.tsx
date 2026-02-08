@@ -19,11 +19,11 @@ import Colors from "@/constants/colors";
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
-  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [emailError, setEmailError] = useState("");
+  const [phoneError, setPhoneError] = useState("");
   const [passwordError, setPasswordError] = useState("");
 
   const passwordRef = useRef<TextInput>(null);
@@ -31,16 +31,17 @@ export default function LoginScreen() {
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
-  const validateEmail = (value: string) => {
-    if (!value.trim()) {
-      setEmailError("Email is required");
+  const validatePhone = (value: string) => {
+    const digits = value.replace(/\D/g, "");
+    if (!digits) {
+      setPhoneError("Phone number is required");
       return false;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-      setEmailError("Enter a valid email");
+    if (digits.length < 8) {
+      setPhoneError("Enter a valid phone number");
       return false;
     }
-    setEmailError("");
+    setPhoneError("");
     return true;
   };
 
@@ -59,7 +60,7 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     Keyboard.dismiss();
-    const emailOk = validateEmail(email);
+    const emailOk = validatePhone(phone);
     const passOk = validatePassword(password);
 
     if (!emailOk || !passOk) {
@@ -108,30 +109,30 @@ export default function LoginScreen() {
 
         <View style={styles.form}>
           <View style={styles.field}>
-            <Text style={styles.label}>EMAIL</Text>
-            <View style={[styles.inputWrap, emailError && styles.inputWrapError]}>
+            <Text style={styles.label}>PHONE NUMBER</Text>
+            <View style={[styles.inputWrap, phoneError && styles.inputWrapError]}>
               <Feather
-                name="mail"
+                name="phone"
                 size={18}
-                color={emailError ? Colors.error : Colors.textMuted}
+                color={phoneError ? Colors.error : Colors.textMuted}
               />
               <TextInput
                 style={styles.input}
-                placeholder="you@company.com"
+                placeholder="+20 1XX XXX XXXX"
                 placeholderTextColor={Colors.textMuted}
-                value={email}
+                value={phone}
                 onChangeText={(v) => {
-                  setEmail(v);
-                  if (emailError) validateEmail(v);
+                  setPhone(v);
+                  if (phoneError) validatePhone(v);
                 }}
-                keyboardType="email-address"
+                keyboardType="phone-pad"
                 autoCapitalize="none"
                 autoCorrect={false}
                 returnKeyType="next"
                 onSubmitEditing={() => passwordRef.current?.focus()}
               />
             </View>
-            {emailError ? <Text style={styles.err}>{emailError}</Text> : null}
+            {phoneError ? <Text style={styles.err}>{phoneError}</Text> : null}
           </View>
 
           <View style={styles.field}>

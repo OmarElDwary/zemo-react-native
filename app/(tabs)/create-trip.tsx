@@ -30,7 +30,8 @@ interface StopPoint {
 }
 
 interface DriverAssignment {
-  driverId: string;
+  id: string;
+  driverPhone: string;
   vehicleId: string;
   segmentFrom: string;
   segmentTo: string;
@@ -43,11 +44,6 @@ const SAVED_VEHICLES = [
   { id: "2", name: "Hyundai H1", plate: "XYZ 5678", seats: 6 },
 ];
 
-const SAVED_DRIVERS = [
-  { id: "1", name: "Omar Hassan", phone: "+20 1XX XXX 1111" },
-  { id: "2", name: "Ali Mostafa", phone: "+20 1XX XXX 2222" },
-  { id: "3", name: "Khaled Nasser", phone: "+20 1XX XXX 3333" },
-];
 
 const RECENT_PICKUP_HUBS = [
   { id: "1", name: "North Factory - Gate 1", address: "12th Industrial Zone, 6th of October" },
@@ -79,9 +75,9 @@ export default function CreateTripTab() {
   const [newRiderPhone, setNewRiderPhone] = useState("");
 
   const [selectedVehicles, setSelectedVehicles] = useState<string[]>([]);
-  const [selectedDrivers, setSelectedDrivers] = useState<string[]>([]);
   const [driverAssignments, setDriverAssignments] = useState<DriverAssignment[]>([]);
   const [expandedDriver, setExpandedDriver] = useState<string | null>(null);
+  const [newDriverPhone, setNewDriverPhone] = useState("");
 
   const [scheduleType, setScheduleType] = useState<ScheduleType>(null);
   const [scheduleDate, setScheduleDate] = useState("");
@@ -122,33 +118,36 @@ export default function CreateTripTab() {
     });
   };
 
-  const toggleDriver = (id: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelectedDrivers((prev) => {
-      if (prev.includes(id)) {
-        setDriverAssignments((da) => da.filter((a) => a.driverId !== id));
-        if (expandedDriver === id) setExpandedDriver(null);
-        return prev.filter((d) => d !== id);
-      }
-      const newDrivers = [...prev, id];
-      const defaultVehicle = selectedVehicles.length > 0 ? selectedVehicles[0] : "";
-      setDriverAssignments((da) => [
-        ...da,
-        {
-          driverId: id,
-          vehicleId: defaultVehicle,
-          segmentFrom: allRoutePoints[0] || "",
-          segmentTo: allRoutePoints[allRoutePoints.length - 1] || "",
-        },
-      ]);
-      setExpandedDriver(id);
-      return newDrivers;
-    });
+  const addDriver = () => {
+    const phone = newDriverPhone.trim();
+    if (!phone) return;
+    if (driverAssignments.some((a) => a.driverPhone === phone)) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const id = Date.now().toString() + Math.random().toString(36).substr(2, 5);
+    const defaultVehicle = selectedVehicles.length > 0 ? selectedVehicles[0] : "";
+    setDriverAssignments((da) => [
+      ...da,
+      {
+        id,
+        driverPhone: phone,
+        vehicleId: defaultVehicle,
+        segmentFrom: allRoutePoints[0] || "",
+        segmentTo: allRoutePoints[allRoutePoints.length - 1] || "",
+      },
+    ]);
+    setExpandedDriver(id);
+    setNewDriverPhone("");
   };
 
-  const updateAssignment = (driverId: string, field: keyof DriverAssignment, value: string) => {
+  const removeDriver = (id: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setDriverAssignments((da) => da.filter((a) => a.id !== id));
+    if (expandedDriver === id) setExpandedDriver(null);
+  };
+
+  const updateAssignment = (assignmentId: string, field: keyof DriverAssignment, value: string) => {
     setDriverAssignments((prev) =>
-      prev.map((a) => (a.driverId === driverId ? { ...a, [field]: value } : a))
+      prev.map((a) => (a.id === assignmentId ? { ...a, [field]: value } : a))
     );
   };
 
@@ -218,9 +217,9 @@ export default function CreateTripTab() {
     setNewRiderName("");
     setNewRiderPhone("");
     setSelectedVehicles([]);
-    setSelectedDrivers([]);
     setDriverAssignments([]);
     setExpandedDriver(null);
+    setNewDriverPhone("");
     setScheduleType(null);
     setScheduleDate("");
     setScheduleTime("");
@@ -234,7 +233,7 @@ export default function CreateTripTab() {
     if (step === 3) return dropoffHub.trim().length > 0;
     if (step === 4) return true;
     if (step === 5) return selectedVehicles.length > 0;
-    if (step === 6) return selectedDrivers.length > 0 && driverAssignments.every((a) => a.vehicleId);
+    if (step === 6) return driverAssignments.length > 0 && driverAssignments.every((a) => a.vehicleId);
     if (step === 7) return scheduleType !== null;
     return true;
   };

@@ -10,8 +10,8 @@ import {
   Keyboard,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
@@ -84,33 +84,34 @@ export default function LoginScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar style="light" />
-      <LinearGradient
-        colors={["#0B1120", "#0F172A", "#0B1120"]}
-        style={StyleSheet.absoluteFill}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-      />
+      <StatusBar style="dark" />
 
       <KeyboardAwareScrollViewCompat
         style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
           {
-            paddingTop: (insets.top || webTopInset) + 20,
+            paddingTop: (insets.top || webTopInset) + 12,
             paddingBottom: (insets.bottom || webBottomInset) + 20,
           },
         ]}
         bottomOffset={60}
       >
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.back();
+          }}
+          style={styles.backButton}
+          hitSlop={12}
+        >
+          <Ionicons name="chevron-back" size={24} color={Colors.text} />
+        </Pressable>
+
         <View style={styles.header}>
-          <View style={styles.logoRow}>
-            <Ionicons name="navigate" size={24} color={Colors.primary} />
-            <Text style={styles.logoName}>Zemo</Text>
-          </View>
-          <Text style={styles.title}>Welcome back</Text>
+          <Text style={styles.title}>Sign in</Text>
           <Text style={styles.subtitle}>
-            Sign in to manage your trips
+            Enter your credentials to continue
           </Text>
         </View>
 
@@ -121,17 +122,11 @@ export default function LoginScreen() {
               style={[
                 styles.inputContainer,
                 emailError ? styles.inputError : null,
-                email ? styles.inputFocused : null,
               ]}
             >
-              <Ionicons
-                name="mail-outline"
-                size={20}
-                color={emailError ? Colors.error : Colors.textMuted}
-              />
               <TextInput
                 style={styles.input}
-                placeholder="you@example.com"
+                placeholder="name@company.com"
                 placeholderTextColor={Colors.textMuted}
                 value={email}
                 onChangeText={(val) => {
@@ -156,18 +151,12 @@ export default function LoginScreen() {
               style={[
                 styles.inputContainer,
                 passwordError ? styles.inputError : null,
-                password ? styles.inputFocused : null,
               ]}
             >
-              <Ionicons
-                name="lock-closed-outline"
-                size={20}
-                color={passwordError ? Colors.error : Colors.textMuted}
-              />
               <TextInput
                 ref={passwordRef}
                 style={styles.input}
-                placeholder="Enter your password"
+                placeholder="Enter password"
                 placeholderTextColor={Colors.textMuted}
                 value={password}
                 onChangeText={(val) => {
@@ -179,7 +168,7 @@ export default function LoginScreen() {
                 returnKeyType="done"
                 onSubmitEditing={handleLogin}
               />
-              <Pressable onPress={togglePassword} hitSlop={8}>
+              <Pressable onPress={togglePassword} hitSlop={10}>
                 <Ionicons
                   name={showPassword ? "eye-off-outline" : "eye-outline"}
                   size={20}
@@ -201,58 +190,15 @@ export default function LoginScreen() {
             disabled={isLoading}
             style={({ pressed }) => [
               styles.loginButton,
-              pressed && !isLoading && styles.loginButtonPressed,
-              isLoading && styles.loginButtonDisabled,
+              pressed && !isLoading && styles.loginPressed,
+              isLoading && styles.loginDisabled,
             ]}
           >
-            <LinearGradient
-              colors={
-                isLoading
-                  ? [Colors.surfaceLight, Colors.surfaceLight]
-                  : [Colors.primary, Colors.primaryDark]
-              }
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.loginGradient}
-            >
-              {isLoading ? (
-                <ActivityIndicator color={Colors.textSecondary} size="small" />
-              ) : (
-                <Text style={styles.loginText}>Sign In</Text>
-              )}
-            </LinearGradient>
-          </Pressable>
-
-          <View style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>or</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.socialButton,
-              pressed && styles.socialButtonPressed,
-            ]}
-            onPress={() =>
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-            }
-          >
-            <Ionicons name="logo-google" size={20} color={Colors.text} />
-            <Text style={styles.socialButtonText}>Continue with Google</Text>
-          </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.socialButton,
-              pressed && styles.socialButtonPressed,
-            ]}
-            onPress={() =>
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-            }
-          >
-            <Ionicons name="logo-apple" size={20} color={Colors.text} />
-            <Text style={styles.socialButtonText}>Continue with Apple</Text>
+            {isLoading ? (
+              <ActivityIndicator color={Colors.white} size="small" />
+            ) : (
+              <Text style={styles.loginText}>Sign In</Text>
+            )}
           </Pressable>
         </View>
 
@@ -263,7 +209,7 @@ export default function LoginScreen() {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
             }
           >
-            <Text style={styles.signUpText}>Sign Up</Text>
+            <Text style={styles.signUpText}>Create one</Text>
           </Pressable>
         </View>
       </KeyboardAwareScrollViewCompat>
@@ -283,36 +229,30 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: 24,
   },
+  backButton: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: -8,
+    marginBottom: 8,
+  },
   header: {
     gap: 8,
     marginBottom: 40,
-    marginTop: 20,
-  },
-  logoRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 24,
-  },
-  logoName: {
-    fontSize: 22,
-    fontFamily: "Outfit_700Bold",
-    color: Colors.text,
-    letterSpacing: 2,
   },
   title: {
-    fontSize: 28,
+    fontSize: 30,
     fontFamily: "Outfit_700Bold",
     color: Colors.text,
   },
   subtitle: {
     fontSize: 16,
     fontFamily: "Outfit_400Regular",
-    color: Colors.textSecondary,
-    lineHeight: 24,
+    color: Colors.textMuted,
   },
   form: {
-    gap: 20,
+    gap: 22,
   },
   inputGroup: {
     gap: 8,
@@ -320,25 +260,23 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 14,
     fontFamily: "Outfit_500Medium",
-    color: Colors.textSecondary,
-    marginLeft: 4,
+    color: Colors.text,
+    marginLeft: 2,
   },
   inputContainer: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: Colors.surface,
-    borderRadius: 14,
+    borderRadius: 12,
     paddingHorizontal: 16,
-    height: 54,
+    height: 52,
     borderWidth: 1.5,
-    borderColor: Colors.border,
+    borderColor: Colors.surface,
     gap: 12,
   },
-  inputFocused: {
-    borderColor: "rgba(14, 165, 233, 0.3)",
-  },
   inputError: {
-    borderColor: "rgba(239, 68, 68, 0.5)",
+    borderColor: Colors.error,
+    backgroundColor: "rgba(239, 68, 68, 0.04)",
   },
   input: {
     flex: 1,
@@ -350,11 +288,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: "Outfit_400Regular",
     color: Colors.error,
-    marginLeft: 4,
+    marginLeft: 2,
   },
   forgotButton: {
     alignSelf: "flex-end",
-    marginTop: -8,
+    marginTop: -10,
   },
   forgotText: {
     fontSize: 14,
@@ -362,69 +300,33 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
   loginButton: {
-    borderRadius: 14,
-    overflow: "hidden",
-    marginTop: 4,
-  },
-  loginButtonPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.98 }],
-  },
-  loginButtonDisabled: {
-    opacity: 0.7,
-  },
-  loginGradient: {
+    backgroundColor: Colors.text,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 16,
+    marginTop: 4,
+  },
+  loginPressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.98 }],
+  },
+  loginDisabled: {
+    opacity: 0.6,
   },
   loginText: {
     fontSize: 17,
     fontFamily: "Outfit_600SemiBold",
     color: Colors.white,
   },
-  dividerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 16,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: Colors.border,
-  },
-  dividerText: {
-    fontSize: 13,
-    fontFamily: "Outfit_400Regular",
-    color: Colors.textMuted,
-  },
-  socialButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.surface,
-    borderRadius: 14,
-    paddingVertical: 14,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  socialButtonPressed: {
-    opacity: 0.8,
-    backgroundColor: Colors.surfaceLight,
-  },
-  socialButtonText: {
-    fontSize: 15,
-    fontFamily: "Outfit_500Medium",
-    color: Colors.text,
-  },
   footer: {
+    flex: 1,
     flexDirection: "row",
     justifyContent: "center",
-    alignItems: "center",
+    alignItems: "flex-end",
     gap: 6,
-    marginTop: 32,
     paddingBottom: 16,
+    paddingTop: 32,
   },
   footerText: {
     fontSize: 14,

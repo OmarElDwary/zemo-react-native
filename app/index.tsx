@@ -1,15 +1,14 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { StyleSheet, View, Text, Pressable, Platform } from "react-native";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   withDelay,
-  withSequence,
+  withSpring,
   Easing,
   interpolate,
 } from "react-native-reanimated";
@@ -20,80 +19,39 @@ import Colors from "@/constants/colors";
 export default function IntroScreen() {
   const insets = useSafeAreaInsets();
 
-  const logoOpacity = useSharedValue(0);
-  const logoScale = useSharedValue(0.6);
-  const taglineOpacity = useSharedValue(0);
-  const taglineTranslateY = useSharedValue(20);
-  const buttonOpacity = useSharedValue(0);
-  const buttonTranslateY = useSharedValue(30);
-  const lineWidth = useSharedValue(0);
-  const accentGlow = useSharedValue(0);
+  const logoProgress = useSharedValue(0);
+  const dotScale = useSharedValue(0);
+  const textProgress = useSharedValue(0);
+  const ctaProgress = useSharedValue(0);
 
   useEffect(() => {
-    logoOpacity.value = withDelay(
-      300,
-      withTiming(1, { duration: 800, easing: Easing.out(Easing.cubic) })
-    );
-    logoScale.value = withDelay(
-      300,
-      withTiming(1, { duration: 900, easing: Easing.out(Easing.back(1.2)) })
-    );
-
-    lineWidth.value = withDelay(
-      800,
-      withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) })
-    );
-
-    taglineOpacity.value = withDelay(
-      1100,
-      withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) })
-    );
-    taglineTranslateY.value = withDelay(
-      1100,
-      withTiming(0, { duration: 600, easing: Easing.out(Easing.cubic) })
-    );
-
-    buttonOpacity.value = withDelay(
-      1500,
-      withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) })
-    );
-    buttonTranslateY.value = withDelay(
-      1500,
-      withTiming(0, { duration: 600, easing: Easing.out(Easing.cubic) })
-    );
-
-    accentGlow.value = withDelay(
-      600,
-      withTiming(1, { duration: 1200, easing: Easing.out(Easing.cubic) })
-    );
+    dotScale.value = withDelay(200, withSpring(1, { damping: 12, stiffness: 100 }));
+    logoProgress.value = withDelay(500, withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) }));
+    textProgress.value = withDelay(900, withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) }));
+    ctaProgress.value = withDelay(1300, withTiming(1, { duration: 500, easing: Easing.out(Easing.cubic) }));
   }, []);
 
-  const logoAnimStyle = useAnimatedStyle(() => ({
-    opacity: logoOpacity.value,
-    transform: [{ scale: logoScale.value }],
+  const dotStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: dotScale.value }],
+    opacity: dotScale.value,
   }));
 
-  const lineAnimStyle = useAnimatedStyle(() => ({
-    width: interpolate(lineWidth.value, [0, 1], [0, 80]),
-    opacity: lineWidth.value,
+  const logoStyle = useAnimatedStyle(() => ({
+    opacity: logoProgress.value,
+    transform: [{ translateY: interpolate(logoProgress.value, [0, 1], [30, 0]) }],
   }));
 
-  const taglineAnimStyle = useAnimatedStyle(() => ({
-    opacity: taglineOpacity.value,
-    transform: [{ translateY: taglineTranslateY.value }],
+  const textStyle = useAnimatedStyle(() => ({
+    opacity: textProgress.value,
+    transform: [{ translateY: interpolate(textProgress.value, [0, 1], [20, 0]) }],
   }));
 
-  const buttonAnimStyle = useAnimatedStyle(() => ({
-    opacity: buttonOpacity.value,
-    transform: [{ translateY: buttonTranslateY.value }],
+  const ctaStyle = useAnimatedStyle(() => ({
+    opacity: ctaProgress.value,
+    transform: [{ translateY: interpolate(ctaProgress.value, [0, 1], [20, 0]) }],
   }));
 
-  const glowAnimStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(accentGlow.value, [0, 1], [0, 0.15]),
-    transform: [{ scale: interpolate(accentGlow.value, [0, 1], [0.5, 1]) }],
-  }));
-
-  const handleGetStarted = () => {
+  const handleContinue = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push("/login");
   };
@@ -103,62 +61,46 @@ export default function IntroScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar style="light" />
-      <LinearGradient
-        colors={["#0B1120", "#0F172A", "#0B1120"]}
-        style={StyleSheet.absoluteFill}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-      />
+      <StatusBar style="dark" />
 
-      <Animated.View style={[styles.glowOrb, glowAnimStyle]} />
+      <View style={styles.bgPattern}>
+        <View style={[styles.circle, styles.circle1]} />
+        <View style={[styles.circle, styles.circle2]} />
+        <View style={[styles.circle, styles.circle3]} />
+      </View>
 
       <View
         style={[
           styles.content,
           {
-            paddingTop: (insets.top || webTopInset) + 60,
-            paddingBottom: (insets.bottom || webBottomInset) + 40,
+            paddingTop: (insets.top || webTopInset) + 40,
+            paddingBottom: (insets.bottom || webBottomInset) + 24,
           },
         ]}
       >
-        <View style={styles.topSection}>
-          <Animated.View style={[styles.logoContainer, logoAnimStyle]}>
-            <View style={styles.logoIcon}>
-              <Ionicons name="navigate" size={32} color={Colors.primary} />
-            </View>
-            <Text style={styles.logoText}>Zemo</Text>
+        <View style={styles.center}>
+          <Animated.View style={[styles.dot, dotStyle]} />
+
+          <Animated.View style={logoStyle}>
+            <Text style={styles.brand}>zemo</Text>
           </Animated.View>
 
-          <Animated.View style={[styles.dividerLine, lineAnimStyle]} />
-
-          <Animated.View style={taglineAnimStyle}>
-            <Text style={styles.tagline}>Organize trips.</Text>
-            <Text style={styles.tagline}>Coordinate drivers.</Text>
-            <Text style={styles.taglineAccent}>Move together.</Text>
+          <Animated.View style={textStyle}>
+            <Text style={styles.headline}>Trip coordination,{"\n"}simplified.</Text>
           </Animated.View>
         </View>
 
-        <Animated.View style={[styles.bottomSection, buttonAnimStyle]}>
+        <Animated.View style={[styles.bottom, ctaStyle]}>
           <Pressable
-            onPress={handleGetStarted}
+            onPress={handleContinue}
             style={({ pressed }) => [
-              styles.getStartedButton,
-              pressed && styles.getStartedButtonPressed,
+              styles.ctaButton,
+              pressed && styles.ctaPressed,
             ]}
           >
-            <LinearGradient
-              colors={[Colors.primary, Colors.accent]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.buttonGradient}
-            >
-              <Text style={styles.getStartedText}>Get Started</Text>
-              <Ionicons name="arrow-forward" size={20} color={Colors.white} />
-            </LinearGradient>
+            <Text style={styles.ctaText}>Continue</Text>
+            <Ionicons name="arrow-forward" size={18} color={Colors.white} />
           </Pressable>
-
-          <Text style={styles.versionText}>v1.0</Text>
         </Animated.View>
       </View>
     </View>
@@ -170,97 +112,85 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
+  bgPattern: {
+    ...StyleSheet.absoluteFillObject,
+    overflow: "hidden",
+  },
+  circle: {
+    position: "absolute",
+    borderRadius: 999,
+  },
+  circle1: {
+    width: 400,
+    height: 400,
+    backgroundColor: "rgba(59, 130, 246, 0.06)",
+    top: -100,
+    right: -120,
+  },
+  circle2: {
+    width: 300,
+    height: 300,
+    backgroundColor: "rgba(96, 165, 250, 0.05)",
+    bottom: 100,
+    left: -100,
+  },
+  circle3: {
+    width: 200,
+    height: 200,
+    backgroundColor: "rgba(59, 130, 246, 0.04)",
+    top: "45%",
+    right: -40,
+  },
   content: {
     flex: 1,
+    paddingHorizontal: 28,
     justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 32,
   },
-  topSection: {
+  center: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    gap: 24,
+    gap: 28,
   },
-  logoContainer: {
-    alignItems: "center",
-    gap: 16,
+  dot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: Colors.primary,
+    marginBottom: 8,
   },
-  logoIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 20,
-    backgroundColor: "rgba(14, 165, 233, 0.1)",
-    borderWidth: 1,
-    borderColor: "rgba(14, 165, 233, 0.2)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logoText: {
-    fontSize: 48,
+  brand: {
+    fontSize: 52,
     fontFamily: "Outfit_700Bold",
     color: Colors.text,
-    letterSpacing: 4,
+    letterSpacing: -1,
   },
-  dividerLine: {
-    height: 2,
-    backgroundColor: Colors.primary,
-    borderRadius: 1,
-  },
-  tagline: {
-    fontSize: 18,
+  headline: {
+    fontSize: 20,
     fontFamily: "Outfit_400Regular",
     color: Colors.textSecondary,
     textAlign: "center",
-    lineHeight: 28,
+    lineHeight: 30,
   },
-  taglineAccent: {
-    fontSize: 18,
-    fontFamily: "Outfit_600SemiBold",
-    color: Colors.accent,
-    textAlign: "center",
-    lineHeight: 28,
+  bottom: {
+    paddingBottom: 8,
   },
-  glowOrb: {
-    position: "absolute",
-    top: "30%",
-    left: "50%",
-    marginLeft: -150,
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: Colors.primary,
-  },
-  bottomSection: {
-    width: "100%",
-    alignItems: "center",
-    gap: 16,
-  },
-  getStartedButton: {
-    width: "100%",
-    borderRadius: 16,
-    overflow: "hidden",
-  },
-  getStartedButtonPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.98 }],
-  },
-  buttonGradient: {
+  ctaButton: {
+    backgroundColor: Colors.text,
+    borderRadius: 14,
+    paddingVertical: 17,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 18,
-    paddingHorizontal: 32,
-    gap: 10,
+    gap: 8,
   },
-  getStartedText: {
+  ctaPressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.98 }],
+  },
+  ctaText: {
     fontSize: 17,
     fontFamily: "Outfit_600SemiBold",
     color: Colors.white,
-  },
-  versionText: {
-    fontSize: 12,
-    fontFamily: "Outfit_400Regular",
-    color: Colors.textMuted,
   },
 });

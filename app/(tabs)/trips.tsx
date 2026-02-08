@@ -45,7 +45,7 @@ const TRIPS = [
     riders: 12,
     drivers: 3,
     status: "upcoming" as const,
-    role: "rider" as const,
+    role: "passenger" as const,
   },
   {
     id: "4",
@@ -65,7 +65,7 @@ const TRIPS = [
     riders: 3,
     drivers: 1,
     status: "past" as const,
-    role: "rider" as const,
+    role: "passenger" as const,
   },
 ];
 
@@ -85,7 +85,8 @@ export default function TripsTab() {
   const roleLabel = (role: string) => {
     if (role === "organizer") return "Organizer";
     if (role === "driver") return "Driver";
-    return "Rider";
+    if (role === "passenger") return "Passenger";
+    return role;
   };
 
   return (

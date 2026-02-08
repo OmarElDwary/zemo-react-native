@@ -92,14 +92,17 @@ export default function HomeTab() {
           </Pressable>
 
           <Pressable
-            onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push("/join-trip");
+            }}
             style={({ pressed }) => [
               styles.quickAction,
               pressed && styles.quickActionPressed,
             ]}
           >
             <View style={[styles.quickIconWrap, { backgroundColor: "rgba(74, 222, 128, 0.12)" }]}>
-              <Feather name="share-2" size={22} color={Colors.success} />
+              <Feather name="log-in" size={22} color={Colors.success} />
             </View>
             <Text style={styles.quickLabel}>Join Trip</Text>
           </Pressable>

@@ -238,6 +238,7 @@ export default function CreateAccountScreen() {
     setTimeout(() => {
       setIsLoading(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      router.replace("/login");
     }, 1500);
   };
 

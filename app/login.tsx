@@ -73,6 +73,7 @@ export default function LoginScreen() {
     setTimeout(() => {
       setIsLoading(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      router.replace("/home");
     }, 1500);
   };
 
@@ -175,7 +176,13 @@ export default function LoginScreen() {
             {passwordError ? <Text style={styles.err}>{passwordError}</Text> : null}
           </View>
 
-          <Pressable style={styles.forgotBtn}>
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push("/forgot-password");
+            }}
+            style={styles.forgotBtn}
+          >
             <Text style={styles.forgotLabel}>Forgot password?</Text>
           </Pressable>
 

@@ -21,6 +21,9 @@ function RootLayoutNav() {
     <Stack screenOptions={{ headerShown: false, headerBackTitle: "Back" }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="login" />
+      <Stack.Screen name="create-account" />
+      <Stack.Screen name="forgot-password" />
+      <Stack.Screen name="home" />
     </Stack>
   );
 }

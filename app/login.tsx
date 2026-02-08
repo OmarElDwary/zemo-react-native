@@ -12,7 +12,7 @@ import {
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import Colors from "@/constants/colors";
@@ -36,8 +36,7 @@ export default function LoginScreen() {
       setEmailError("Email is required");
       return false;
     }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(value)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
       setEmailError("Enter a valid email");
       return false;
     }
@@ -60,34 +59,28 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     Keyboard.dismiss();
-    const isEmailValid = validateEmail(email);
-    const isPasswordValid = validatePassword(password);
+    const emailOk = validateEmail(email);
+    const passOk = validatePassword(password);
 
-    if (!isEmailValid || !isPasswordValid) {
+    if (!emailOk || !passOk) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setIsLoading(true);
-
     setTimeout(() => {
       setIsLoading(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }, 1500);
   };
 
-  const togglePassword = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setShowPassword(!showPassword);
-  };
-
   return (
     <View style={styles.container}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
 
       <KeyboardAwareScrollViewCompat
-        style={styles.scrollView}
+        style={styles.scroll}
         contentContainerStyle={[
           styles.scrollContent,
           {
@@ -102,36 +95,34 @@ export default function LoginScreen() {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             router.back();
           }}
-          style={styles.backButton}
+          style={styles.backBtn}
           hitSlop={12}
         >
-          <Ionicons name="chevron-back" size={24} color={Colors.text} />
+          <Feather name="arrow-left" size={22} color={Colors.text} />
         </Pressable>
 
         <View style={styles.header}>
-          <Text style={styles.title}>Sign in</Text>
-          <Text style={styles.subtitle}>
-            Enter your credentials to continue
-          </Text>
+          <Text style={styles.title}>Welcome{"\n"}back.</Text>
+          <Text style={styles.subtitle}>Sign in to your account</Text>
         </View>
 
         <View style={styles.form}>
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Email</Text>
-            <View
-              style={[
-                styles.inputContainer,
-                emailError ? styles.inputError : null,
-              ]}
-            >
+          <View style={styles.field}>
+            <Text style={styles.label}>EMAIL</Text>
+            <View style={[styles.inputWrap, emailError && styles.inputWrapError]}>
+              <Feather
+                name="mail"
+                size={18}
+                color={emailError ? Colors.error : Colors.textMuted}
+              />
               <TextInput
                 style={styles.input}
-                placeholder="name@company.com"
+                placeholder="you@company.com"
                 placeholderTextColor={Colors.textMuted}
                 value={email}
-                onChangeText={(val) => {
-                  setEmail(val);
-                  if (emailError) validateEmail(val);
+                onChangeText={(v) => {
+                  setEmail(v);
+                  if (emailError) validateEmail(v);
                 }}
                 keyboardType="email-address"
                 autoCapitalize="none"
@@ -140,76 +131,79 @@ export default function LoginScreen() {
                 onSubmitEditing={() => passwordRef.current?.focus()}
               />
             </View>
-            {emailError ? (
-              <Text style={styles.errorText}>{emailError}</Text>
-            ) : null}
+            {emailError ? <Text style={styles.err}>{emailError}</Text> : null}
           </View>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Password</Text>
-            <View
-              style={[
-                styles.inputContainer,
-                passwordError ? styles.inputError : null,
-              ]}
-            >
+          <View style={styles.field}>
+            <Text style={styles.label}>PASSWORD</Text>
+            <View style={[styles.inputWrap, passwordError && styles.inputWrapError]}>
+              <Feather
+                name="lock"
+                size={18}
+                color={passwordError ? Colors.error : Colors.textMuted}
+              />
               <TextInput
                 ref={passwordRef}
                 style={styles.input}
                 placeholder="Enter password"
                 placeholderTextColor={Colors.textMuted}
                 value={password}
-                onChangeText={(val) => {
-                  setPassword(val);
-                  if (passwordError) validatePassword(val);
+                onChangeText={(v) => {
+                  setPassword(v);
+                  if (passwordError) validatePassword(v);
                 }}
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
                 returnKeyType="done"
                 onSubmitEditing={handleLogin}
               />
-              <Pressable onPress={togglePassword} hitSlop={10}>
-                <Ionicons
-                  name={showPassword ? "eye-off-outline" : "eye-outline"}
-                  size={20}
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setShowPassword(!showPassword);
+                }}
+                hitSlop={10}
+              >
+                <Feather
+                  name={showPassword ? "eye-off" : "eye"}
+                  size={18}
                   color={Colors.textMuted}
                 />
               </Pressable>
             </View>
-            {passwordError ? (
-              <Text style={styles.errorText}>{passwordError}</Text>
-            ) : null}
+            {passwordError ? <Text style={styles.err}>{passwordError}</Text> : null}
           </View>
 
-          <Pressable style={styles.forgotButton}>
-            <Text style={styles.forgotText}>Forgot password?</Text>
+          <Pressable style={styles.forgotBtn}>
+            <Text style={styles.forgotLabel}>Forgot password?</Text>
           </Pressable>
 
           <Pressable
             onPress={handleLogin}
             disabled={isLoading}
             style={({ pressed }) => [
-              styles.loginButton,
-              pressed && !isLoading && styles.loginPressed,
-              isLoading && styles.loginDisabled,
+              styles.signInBtn,
+              pressed && !isLoading && styles.signInPressed,
+              isLoading && styles.signInDisabled,
             ]}
           >
             {isLoading ? (
-              <ActivityIndicator color={Colors.white} size="small" />
+              <ActivityIndicator color={Colors.black} size="small" />
             ) : (
-              <Text style={styles.loginText}>Sign In</Text>
+              <>
+                <Text style={styles.signInLabel}>Sign In</Text>
+                <Feather name="arrow-right" size={18} color={Colors.black} />
+              </>
             )}
           </Pressable>
         </View>
 
         <View style={styles.footer}>
-          <Text style={styles.footerText}>Don't have an account?</Text>
+          <Text style={styles.footerText}>New to Zemo?</Text>
           <Pressable
-            onPress={() =>
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-            }
+            onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
           >
-            <Text style={styles.signUpText}>Create one</Text>
+            <Text style={styles.createText}>Create account</Text>
           </Pressable>
         </View>
       </KeyboardAwareScrollViewCompat>
@@ -222,29 +216,31 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
-  scrollView: {
+  scroll: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 24,
   },
-  backButton: {
-    width: 40,
-    height: 40,
+  backBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: Colors.surface,
     alignItems: "center",
     justifyContent: "center",
-    marginLeft: -8,
-    marginBottom: 8,
+    marginBottom: 16,
   },
   header: {
-    gap: 8,
-    marginBottom: 40,
+    gap: 10,
+    marginBottom: 44,
   },
   title: {
-    fontSize: 30,
+    fontSize: 36,
     fontFamily: "Outfit_700Bold",
     color: Colors.text,
+    lineHeight: 44,
   },
   subtitle: {
     fontSize: 16,
@@ -254,29 +250,29 @@ const styles = StyleSheet.create({
   form: {
     gap: 22,
   },
-  inputGroup: {
+  field: {
     gap: 8,
   },
   label: {
-    fontSize: 14,
-    fontFamily: "Outfit_500Medium",
-    color: Colors.text,
+    fontSize: 12,
+    fontFamily: "Outfit_600SemiBold",
+    color: Colors.textMuted,
+    letterSpacing: 1.5,
     marginLeft: 2,
   },
-  inputContainer: {
+  inputWrap: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: Colors.surface,
     borderRadius: 12,
     paddingHorizontal: 16,
-    height: 52,
+    height: 54,
+    gap: 12,
     borderWidth: 1.5,
     borderColor: Colors.surface,
-    gap: 12,
   },
-  inputError: {
+  inputWrapError: {
     borderColor: Colors.error,
-    backgroundColor: "rgba(239, 68, 68, 0.04)",
   },
   input: {
     flex: 1,
@@ -284,40 +280,42 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_400Regular",
     color: Colors.text,
   },
-  errorText: {
+  err: {
     fontSize: 12,
     fontFamily: "Outfit_400Regular",
     color: Colors.error,
     marginLeft: 2,
   },
-  forgotButton: {
+  forgotBtn: {
     alignSelf: "flex-end",
-    marginTop: -10,
+    marginTop: -8,
   },
-  forgotText: {
+  forgotLabel: {
     fontSize: 14,
     fontFamily: "Outfit_500Medium",
     color: Colors.primary,
   },
-  loginButton: {
-    backgroundColor: Colors.text,
-    borderRadius: 12,
+  signInBtn: {
+    backgroundColor: Colors.primary,
+    borderRadius: 14,
+    paddingVertical: 17,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 16,
+    gap: 8,
     marginTop: 4,
   },
-  loginPressed: {
+  signInPressed: {
     opacity: 0.85,
     transform: [{ scale: 0.98 }],
   },
-  loginDisabled: {
+  signInDisabled: {
     opacity: 0.6,
   },
-  loginText: {
+  signInLabel: {
     fontSize: 17,
     fontFamily: "Outfit_600SemiBold",
-    color: Colors.white,
+    color: Colors.black,
   },
   footer: {
     flex: 1,
@@ -326,14 +324,14 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     gap: 6,
     paddingBottom: 16,
-    paddingTop: 32,
+    paddingTop: 40,
   },
   footerText: {
     fontSize: 14,
     fontFamily: "Outfit_400Regular",
     color: Colors.textMuted,
   },
-  signUpText: {
+  createText: {
     fontSize: 14,
     fontFamily: "Outfit_600SemiBold",
     color: Colors.primary,

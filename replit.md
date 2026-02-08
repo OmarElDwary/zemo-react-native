@@ -2,7 +2,23 @@
 
 ## Overview
 
-Zemo is a cross-platform mobile application built with Expo (React Native) and an Express.js backend server. The project follows a monorepo-like structure where the mobile frontend and backend API server coexist in the same repository. The app currently has an intro/landing screen and a login screen, with a user authentication system scaffolded but not yet fully implemented.
+Zemo is a cross-platform transportation coordination app built with Expo (React Native) and an Express.js backend server. The app organizes group trips with multi-stop routes, trip-level role-based access (organizer/driver/passenger per-trip), and flexible driver coordination. Features phone-based authentication, tab-based interface, and a 9-step trip creation wizard.
+
+### Create Trip Wizard (9 Steps)
+1. **Trip Details** - Name (optional) + type (one-way / round trip)
+2. **Pickup Hub** - Search input, "Pin on Map" area, recently used hubs
+3. **Drop-off Hub** - Same layout as pickup hub
+4. **Stop Points** - Add intermediate stops (pickup for riders without app, rest stops). Optional step.
+5. **Vehicles** - Select one or more vehicles
+6. **Drivers** - Assign each driver to a vehicle + route segment (from/to). Expandable assignment panels. Supports multi-driver trips with different segments, and round-trip with split drivers (one outbound, one return).
+7. **Schedule** - Start Now, Schedule, Recurring, or Draft
+8. **Join Code** - Generated trip code with copy/share options
+9. **Review** - Summary of all selections including route with stops, driver assignments
+
+### Key Data Structures
+- **StopPoint**: `{ id, name, type: "pickup" | "rest", order }`
+- **DriverAssignment**: `{ driverId, vehicleId, segmentFrom, segmentTo }`
+- Route segments derived from: pickupHub + stopPoints + dropoffHub
 
 ## User Preferences
 

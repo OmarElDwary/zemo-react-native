@@ -542,188 +542,223 @@ export default function CreateTripTab() {
 
   const renderDrivers = () => {
     const selectedVehiclesList = SAVED_VEHICLES.filter((v) => selectedVehicles.includes(v.id));
+    const phoneExists = driverAssignments.some((a) => a.driverPhone === newDriverPhone.trim());
 
     return (
       <View style={styles.stepContent}>
         <View style={styles.stepHeader}>
           <Text style={styles.stepTitle}>Assign Drivers</Text>
           <Text style={styles.stepSubtitle}>
-            Select drivers and assign each to a vehicle
+            Enter each driver's phone number, then assign a vehicle
             {allRoutePoints.length > 2 ? " and route segment" : ""}
           </Text>
         </View>
 
-        <View style={styles.selectList}>
-          {SAVED_DRIVERS.map((d) => {
-            const selected = selectedDrivers.includes(d.id);
-            const assignment = driverAssignments.find((a) => a.driverId === d.id);
-            const isExpanded = expandedDriver === d.id && selected;
-            const assignedVehicle = assignment
-              ? SAVED_VEHICLES.find((v) => v.id === assignment.vehicleId)
-              : null;
+        <View style={styles.addDriverSection}>
+          <Text style={styles.fieldLabel}>ADD DRIVER</Text>
+          <View style={styles.addStopRow}>
+            <View style={styles.addStopInputWrap}>
+              <Feather name="phone" size={16} color={Colors.textMuted} />
+              <TextInput
+                style={styles.addStopInput}
+                placeholder="Enter driver phone number"
+                placeholderTextColor={Colors.textMuted}
+                value={newDriverPhone}
+                onChangeText={setNewDriverPhone}
+                keyboardType="phone-pad"
+                onSubmitEditing={addDriver}
+              />
+            </View>
+            <Pressable
+              onPress={addDriver}
+              disabled={!newDriverPhone.trim() || phoneExists}
+              accessibilityState={{ disabled: !newDriverPhone.trim() || phoneExists }}
+              style={[styles.addStopBtn, (!newDriverPhone.trim() || phoneExists) && styles.addStopBtnDisabled]}
+            >
+              <Feather name="plus" size={20} color={Colors.black} />
+            </Pressable>
+          </View>
+          {phoneExists && (
+            <Text style={styles.duplicatePhoneText}>This phone number has already been added</Text>
+          )}
+        </View>
 
-            return (
-              <View key={d.id}>
-                <Pressable
-                  onPress={() => toggleDriver(d.id)}
-                  style={[styles.selectCard, selected && styles.selectCardActive]}
-                >
-                  <View style={[styles.selectIconWrap, { backgroundColor: "rgba(74, 222, 128, 0.1)" }]}>
-                    <Feather name="user" size={20} color={Colors.success} />
-                  </View>
-                  <View style={styles.selectInfo}>
-                    <Text style={styles.selectName}>{d.name}</Text>
-                    <Text style={styles.selectMeta}>{d.phone}</Text>
-                    {selected && assignedVehicle && !isExpanded && (
-                      <Text style={styles.assignmentPreview}>
-                        {assignedVehicle.name}
-                        {assignment && assignment.segmentFrom && assignment.segmentTo
-                          ? ` | ${assignment.segmentFrom} \u2192 ${assignment.segmentTo}`
-                          : ""}
-                      </Text>
-                    )}
-                  </View>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    {selected && (
+        {driverAssignments.length > 0 && (
+          <View style={styles.selectList}>
+            {driverAssignments.map((assignment) => {
+              const isExpanded = expandedDriver === assignment.id;
+              const assignedVehicle = SAVED_VEHICLES.find((v) => v.id === assignment.vehicleId);
+
+              return (
+                <View key={assignment.id}>
+                  <Pressable
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setExpandedDriver(isExpanded ? null : assignment.id);
+                    }}
+                    style={[styles.selectCard, styles.selectCardActive]}
+                  >
+                    <View style={[styles.selectIconWrap, { backgroundColor: "rgba(74, 222, 128, 0.1)" }]}>
+                      <Feather name="user" size={20} color={Colors.success} />
+                    </View>
+                    <View style={styles.selectInfo}>
+                      <Text style={styles.selectName}>{assignment.driverPhone}</Text>
+                      {assignedVehicle && !isExpanded && (
+                        <Text style={styles.assignmentPreview}>
+                          {assignedVehicle.name}
+                          {assignment.segmentFrom && assignment.segmentTo
+                            ? ` | ${assignment.segmentFrom} \u2192 ${assignment.segmentTo}`
+                            : ""}
+                        </Text>
+                      )}
+                    </View>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                       <Pressable
                         onPress={(e) => {
                           e.stopPropagation?.();
                           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                          setExpandedDriver(isExpanded ? null : d.id);
+                          setExpandedDriver(isExpanded ? null : assignment.id);
                         }}
                         hitSlop={8}
                       >
                         <Feather name={isExpanded ? "chevron-up" : "chevron-down"} size={18} color={Colors.primary} />
                       </Pressable>
-                    )}
-                    <View style={[styles.checkbox, selected && styles.checkboxActive]}>
-                      {selected && <Feather name="check" size={14} color={Colors.black} />}
+                      <Pressable
+                        onPress={(e) => {
+                          e.stopPropagation?.();
+                          removeDriver(assignment.id);
+                        }}
+                        hitSlop={8}
+                      >
+                        <Feather name="x" size={18} color={Colors.error} />
+                      </Pressable>
                     </View>
-                  </View>
-                </Pressable>
+                  </Pressable>
 
-                {isExpanded && (
-                  <View style={styles.assignmentPanel}>
-                    <View style={styles.assignmentField}>
-                      <Text style={styles.assignmentLabel}>ASSIGNED VEHICLE</Text>
-                      <View style={styles.assignmentChips}>
-                        {selectedVehiclesList.map((v) => (
-                          <Pressable
-                            key={v.id}
-                            onPress={() => {
-                              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                              updateAssignment(d.id, "vehicleId", v.id);
-                            }}
-                            style={[
-                              styles.vehicleChip,
-                              assignment?.vehicleId === v.id && styles.vehicleChipActive,
-                            ]}
-                          >
-                            <Feather
-                              name="truck"
-                              size={12}
-                              color={assignment?.vehicleId === v.id ? Colors.black : Colors.primary}
-                            />
-                            <Text
+                  {isExpanded && (
+                    <View style={styles.assignmentPanel}>
+                      <View style={styles.assignmentField}>
+                        <Text style={styles.assignmentLabel}>ASSIGNED VEHICLE</Text>
+                        <View style={styles.assignmentChips}>
+                          {selectedVehiclesList.map((v) => (
+                            <Pressable
+                              key={v.id}
+                              onPress={() => {
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                updateAssignment(assignment.id, "vehicleId", v.id);
+                              }}
                               style={[
-                                styles.vehicleChipText,
-                                assignment?.vehicleId === v.id && styles.vehicleChipTextActive,
+                                styles.vehicleChip,
+                                assignment.vehicleId === v.id && styles.vehicleChipActive,
                               ]}
                             >
-                              {v.name}
-                            </Text>
-                          </Pressable>
-                        ))}
-                      </View>
-                    </View>
-
-                    {(allRoutePoints.length > 2 || tripType === "round-trip") && (
-                      <View style={styles.assignmentField}>
-                        <Text style={styles.assignmentLabel}>ROUTE SEGMENT</Text>
-                        <View style={styles.segmentRow}>
-                          <View style={styles.segmentField}>
-                            <Text style={styles.segmentFieldLabel}>From</Text>
-                            <ScrollView
-                              horizontal
-                              showsHorizontalScrollIndicator={false}
-                              contentContainerStyle={styles.segmentChips}
-                            >
-                              {allRoutePoints.map((p) => (
-                                <Pressable
-                                  key={`from-${p}`}
-                                  onPress={() => {
-                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                    updateAssignment(d.id, "segmentFrom", p);
-                                  }}
-                                  style={[
-                                    styles.pointChip,
-                                    assignment?.segmentFrom === p && styles.pointChipActive,
-                                  ]}
-                                >
-                                  <Text
-                                    style={[
-                                      styles.pointChipText,
-                                      assignment?.segmentFrom === p && styles.pointChipTextActive,
-                                    ]}
-                                    numberOfLines={1}
-                                  >
-                                    {p}
-                                  </Text>
-                                </Pressable>
-                              ))}
-                            </ScrollView>
-                          </View>
-                          <View style={styles.segmentField}>
-                            <Text style={styles.segmentFieldLabel}>To</Text>
-                            <ScrollView
-                              horizontal
-                              showsHorizontalScrollIndicator={false}
-                              contentContainerStyle={styles.segmentChips}
-                            >
-                              {allRoutePoints.map((p) => (
-                                <Pressable
-                                  key={`to-${p}`}
-                                  onPress={() => {
-                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                    updateAssignment(d.id, "segmentTo", p);
-                                  }}
-                                  style={[
-                                    styles.pointChip,
-                                    assignment?.segmentTo === p && styles.pointChipActive,
-                                  ]}
-                                >
-                                  <Text
-                                    style={[
-                                      styles.pointChipText,
-                                      assignment?.segmentTo === p && styles.pointChipTextActive,
-                                    ]}
-                                    numberOfLines={1}
-                                  >
-                                    {p}
-                                  </Text>
-                                </Pressable>
-                              ))}
-                            </ScrollView>
-                          </View>
+                              <Feather
+                                name="truck"
+                                size={12}
+                                color={assignment.vehicleId === v.id ? Colors.black : Colors.primary}
+                              />
+                              <Text
+                                style={[
+                                  styles.vehicleChipText,
+                                  assignment.vehicleId === v.id && styles.vehicleChipTextActive,
+                                ]}
+                              >
+                                {v.name}
+                              </Text>
+                            </Pressable>
+                          ))}
                         </View>
                       </View>
-                    )}
-                  </View>
-                )}
-              </View>
-            );
-          })}
-        </View>
 
-        <Pressable
-          style={styles.addNewLink}
-          onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
-        >
-          <Feather name="plus" size={14} color={Colors.primary} />
-          <Text style={styles.addNewText}>Add new driver</Text>
-        </Pressable>
+                      {(allRoutePoints.length > 2 || tripType === "round-trip") && (
+                        <View style={styles.assignmentField}>
+                          <Text style={styles.assignmentLabel}>ROUTE SEGMENT</Text>
+                          <View style={styles.segmentRow}>
+                            <View style={styles.segmentField}>
+                              <Text style={styles.segmentFieldLabel}>From</Text>
+                              <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={false}
+                                contentContainerStyle={styles.segmentChips}
+                              >
+                                {allRoutePoints.map((p) => (
+                                  <Pressable
+                                    key={`from-${p}`}
+                                    onPress={() => {
+                                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                      updateAssignment(assignment.id, "segmentFrom", p);
+                                    }}
+                                    style={[
+                                      styles.pointChip,
+                                      assignment.segmentFrom === p && styles.pointChipActive,
+                                    ]}
+                                  >
+                                    <Text
+                                      style={[
+                                        styles.pointChipText,
+                                        assignment.segmentFrom === p && styles.pointChipTextActive,
+                                      ]}
+                                      numberOfLines={1}
+                                    >
+                                      {p}
+                                    </Text>
+                                  </Pressable>
+                                ))}
+                              </ScrollView>
+                            </View>
+                            <View style={styles.segmentField}>
+                              <Text style={styles.segmentFieldLabel}>To</Text>
+                              <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={false}
+                                contentContainerStyle={styles.segmentChips}
+                              >
+                                {allRoutePoints.map((p) => (
+                                  <Pressable
+                                    key={`to-${p}`}
+                                    onPress={() => {
+                                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                      updateAssignment(assignment.id, "segmentTo", p);
+                                    }}
+                                    style={[
+                                      styles.pointChip,
+                                      assignment.segmentTo === p && styles.pointChipActive,
+                                    ]}
+                                  >
+                                    <Text
+                                      style={[
+                                        styles.pointChipText,
+                                        assignment.segmentTo === p && styles.pointChipTextActive,
+                                      ]}
+                                      numberOfLines={1}
+                                    >
+                                      {p}
+                                    </Text>
+                                  </Pressable>
+                                ))}
+                              </ScrollView>
+                            </View>
+                          </View>
+                        </View>
+                      )}
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        )}
 
-        {tripType === "round-trip" && selectedDrivers.length >= 2 && (
+        {driverAssignments.length === 0 && (
+          <View style={styles.emptyStopsCard}>
+            <Feather name="info" size={16} color={Colors.primary} />
+            <Text style={styles.emptyStopsText}>
+              No drivers added yet. Enter a phone number above to add a driver to this trip.
+            </Text>
+          </View>
+        )}
+
+        {tripType === "round-trip" && driverAssignments.length >= 2 && (
           <View style={styles.infoNote}>
             <Feather name="repeat" size={16} color={Colors.primary} />
             <Text style={styles.infoNoteText}>
@@ -732,7 +767,7 @@ export default function CreateTripTab() {
           </View>
         )}
 
-        {selectedDrivers.length > 1 && tripType !== "round-trip" && (
+        {driverAssignments.length > 1 && tripType !== "round-trip" && (
           <View style={styles.infoNote}>
             <Feather name="info" size={16} color={Colors.primary} />
             <Text style={styles.infoNoteText}>

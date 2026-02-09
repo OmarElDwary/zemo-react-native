@@ -6,6 +6,7 @@ import {
   Pressable,
   Platform,
   ScrollView,
+  ActivityIndicator,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
@@ -13,7 +14,22 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
+import { apiRequest } from "@/lib/query-client";
 import Colors from "@/constants/colors";
+
+interface TripInfo {
+  id: string;
+  name: string;
+  type: string;
+  pickupHub: string;
+  dropoffHub: string;
+  scheduleType: string;
+  scheduleDate: string;
+  scheduleTime: string;
+  organizerName: string;
+  riders: number;
+  seats: number;
+}
 
 export default function JoinTripScreen() {
   const insets = useSafeAreaInsets();
@@ -21,24 +37,16 @@ export default function JoinTripScreen() {
 
   const [joinCode, setJoinCode] = useState("");
   const [codeError, setCodeError] = useState("");
-  const [tripFound, setTripFound] = useState(false);
+  const [tripInfo, setTripInfo] = useState<TripInfo | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [pickup, setPickup] = useState("");
   const [dropoff, setDropoff] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
-  const tripDetails = {
-    name: "Weekend Beach Trip",
-    date: "Sat, Feb 14 - 7:00 AM",
-    startHub: "Downtown Cairo",
-    endHub: "Ain Sokhna Beach",
-    organizer: "Ahmed Ali",
-    riders: 6,
-    seats: 14,
-  };
-
-  const handleLookup = () => {
+  const handleLookup = async () => {
     const code = joinCode.trim().toUpperCase();
     if (!code) {
       setCodeError("Please enter a trip code");
@@ -53,14 +61,25 @@ export default function JoinTripScreen() {
 
     setCodeError("");
     setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      setTripFound(true);
+    try {
+      const res = await apiRequest("GET", `/api/trips/lookup?code=${encodeURIComponent(code)}`);
+      const data = await res.json();
+      setTripInfo(data);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    }, 1000);
+    } catch (err: any) {
+      const msg = err.message || "";
+      if (msg.includes("404")) {
+        setCodeError("No trip found with this code. Check with the organizer.");
+      } else {
+        setCodeError("Something went wrong. Try again.");
+      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleSubmitStops = () => {
+  const handleSubmitStops = async () => {
     if (!pickup.trim()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
@@ -69,9 +88,30 @@ export default function JoinTripScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
+    if (!tripInfo) return;
 
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setSubmitted(true);
+    setIsSubmitting(true);
+    setSubmitError("");
+    try {
+      await apiRequest("POST", `/api/trips/${tripInfo.id}/join-request`, {
+        requesterPhone: "01012345678",
+        requesterName: "John Doe",
+        pickup: pickup.trim(),
+        dropoff: dropoff.trim(),
+      });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setSubmitted(true);
+    } catch (err: any) {
+      const msg = err.message || "";
+      if (msg.includes("409")) {
+        setSubmitError("You already have a request for this trip.");
+      } else {
+        setSubmitError("Failed to submit. Try again.");
+      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   if (submitted) {
@@ -85,15 +125,21 @@ export default function JoinTripScreen() {
           ]}
         >
           <View style={styles.successIconWrap}>
-            <Feather name="check" size={40} color={Colors.black} />
+            <Feather name="clock" size={40} color={Colors.black} />
           </View>
           <Text style={styles.successTitle}>Request Sent</Text>
           <Text style={styles.successSubtitle}>
-            Your stop request has been submitted to the trip organizer. You'll
-            be notified once your pickup is confirmed.
+            Your join request has been sent to the trip organizer. You'll be
+            notified once they accept your request.
           </Text>
 
           <View style={styles.successInfoCard}>
+            <View style={styles.successInfoRow}>
+              <Feather name="navigation" size={16} color={Colors.primary} />
+              <Text style={styles.successInfoLabel}>Trip</Text>
+              <Text style={styles.successInfoValue}>{tripInfo?.name}</Text>
+            </View>
+            <View style={styles.successDivider} />
             <View style={styles.successInfoRow}>
               <Feather name="map-pin" size={16} color={Colors.success} />
               <Text style={styles.successInfoLabel}>Pickup</Text>
@@ -105,6 +151,11 @@ export default function JoinTripScreen() {
               <Text style={styles.successInfoLabel}>Drop-off</Text>
               <Text style={styles.successInfoValue}>{dropoff}</Text>
             </View>
+          </View>
+
+          <View style={styles.pendingBadge}>
+            <Feather name="clock" size={14} color={Colors.warning} />
+            <Text style={styles.pendingBadgeText}>Waiting for organizer approval</Text>
           </View>
 
           <Pressable
@@ -123,6 +174,16 @@ export default function JoinTripScreen() {
       </View>
     );
   }
+
+  const scheduleText = tripInfo
+    ? tripInfo.scheduleType === "now"
+      ? "Starting now"
+      : tripInfo.scheduleType === "scheduled"
+        ? `${tripInfo.scheduleDate || "Date TBD"} at ${tripInfo.scheduleTime || "Time TBD"}`
+        : tripInfo.scheduleType === "recurring"
+          ? `Recurring at ${tripInfo.scheduleTime || "Time TBD"}`
+          : "Draft"
+    : "";
 
   return (
     <View style={styles.container}>
@@ -152,7 +213,7 @@ export default function JoinTripScreen() {
           <View style={{ width: 44 }} />
         </View>
 
-        {!tripFound ? (
+        {!tripInfo ? (
           <View style={styles.codeSection}>
             <View style={styles.codeIconWrap}>
               <Feather name="log-in" size={32} color={Colors.primary} />
@@ -190,9 +251,11 @@ export default function JoinTripScreen() {
                 isLoading && styles.lookupBtnDisabled,
               ]}
             >
-              <Text style={styles.lookupBtnText}>
-                {isLoading ? "Looking up..." : "Find Trip"}
-              </Text>
+              {isLoading ? (
+                <ActivityIndicator color={Colors.black} />
+              ) : (
+                <Text style={styles.lookupBtnText}>Find Trip</Text>
+              )}
             </Pressable>
           </View>
         ) : (
@@ -205,23 +268,25 @@ export default function JoinTripScreen() {
                 </View>
               </View>
 
-              <Text style={styles.tripCardTitle}>{tripDetails.name}</Text>
+              <Text style={styles.tripCardTitle}>{tripInfo.name}</Text>
 
               <View style={styles.tripDetailRows}>
-                <View style={styles.tripDetailRow}>
-                  <Feather name="calendar" size={14} color={Colors.textMuted} />
-                  <Text style={styles.tripDetailText}>{tripDetails.date}</Text>
-                </View>
+                {scheduleText ? (
+                  <View style={styles.tripDetailRow}>
+                    <Feather name="calendar" size={14} color={Colors.textMuted} />
+                    <Text style={styles.tripDetailText}>{scheduleText}</Text>
+                  </View>
+                ) : null}
                 <View style={styles.tripDetailRow}>
                   <Feather name="user" size={14} color={Colors.textMuted} />
                   <Text style={styles.tripDetailText}>
-                    Organized by {tripDetails.organizer}
+                    Organized by {tripInfo.organizerName}
                   </Text>
                 </View>
                 <View style={styles.tripDetailRow}>
                   <Feather name="users" size={14} color={Colors.textMuted} />
                   <Text style={styles.tripDetailText}>
-                    {tripDetails.riders} riders joined ({tripDetails.seats} seats
+                    {tripInfo.riders} riders joined ({tripInfo.seats} seats
                     available)
                   </Text>
                 </View>
@@ -238,7 +303,7 @@ export default function JoinTripScreen() {
                   <View>
                     <Text style={styles.tripRouteLabel}>From</Text>
                     <Text style={styles.tripRouteName}>
-                      {tripDetails.startHub}
+                      {tripInfo.pickupHub}
                     </Text>
                   </View>
                 </View>
@@ -253,7 +318,7 @@ export default function JoinTripScreen() {
                   <View>
                     <Text style={styles.tripRouteLabel}>To</Text>
                     <Text style={styles.tripRouteName}>
-                      {tripDetails.endHub}
+                      {tripInfo.dropoffHub}
                     </Text>
                   </View>
                 </View>
@@ -315,17 +380,27 @@ export default function JoinTripScreen() {
               </View>
             </View>
 
+            {submitError ? (
+              <Text style={styles.submitErrorText}>{submitError}</Text>
+            ) : null}
+
             <Pressable
               onPress={handleSubmitStops}
-              disabled={!pickup.trim() || !dropoff.trim()}
+              disabled={!pickup.trim() || !dropoff.trim() || isSubmitting}
               style={({ pressed }) => [
                 styles.submitBtn,
                 pressed && styles.submitBtnPressed,
                 (!pickup.trim() || !dropoff.trim()) && styles.submitBtnDisabled,
               ]}
             >
-              <Text style={styles.submitBtnText}>Submit Stop Request</Text>
-              <Feather name="arrow-right" size={18} color={Colors.black} />
+              {isSubmitting ? (
+                <ActivityIndicator color={Colors.black} />
+              ) : (
+                <>
+                  <Text style={styles.submitBtnText}>Send Join Request</Text>
+                  <Feather name="arrow-right" size={18} color={Colors.black} />
+                </>
+              )}
             </Pressable>
           </View>
         )}
@@ -553,6 +628,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: "Outfit_400Regular",
     color: Colors.text,
+    outlineStyle: "none" as any,
   },
   phoneAutoRow: {
     flexDirection: "row",
@@ -568,6 +644,12 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_400Regular",
     color: Colors.textMuted,
     lineHeight: 18,
+  },
+  submitErrorText: {
+    fontSize: 13,
+    fontFamily: "Outfit_500Medium",
+    color: Colors.error,
+    textAlign: "center",
   },
   submitBtn: {
     backgroundColor: Colors.primary,
@@ -600,7 +682,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: Colors.success,
+    backgroundColor: Colors.warning,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 8,
@@ -646,6 +728,21 @@ const styles = StyleSheet.create({
   successDivider: {
     height: 1,
     backgroundColor: Colors.border,
+  },
+  pendingBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "rgba(255, 186, 8, 0.12)",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    marginTop: 8,
+  },
+  pendingBadgeText: {
+    fontSize: 14,
+    fontFamily: "Outfit_500Medium",
+    color: Colors.warning,
   },
   doneBtn: {
     backgroundColor: Colors.primary,

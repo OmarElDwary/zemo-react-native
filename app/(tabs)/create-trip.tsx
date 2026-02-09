@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
-import { getApiUrl } from "@/lib/query-client";
+import { getApiUrl, apiRequest } from "@/lib/query-client";
 import Colors from "@/constants/colors";
 
 type TripType = "one-way" | "round-trip" | null;
@@ -234,9 +234,39 @@ export default function CreateTripTab() {
     } catch {}
   };
 
-  const handleCreate = () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setTripCreated(true);
+  const [isCreating, setIsCreating] = useState(false);
+
+  const handleCreate = async () => {
+    setIsCreating(true);
+    try {
+      const vehicles = SAVED_VEHICLES.filter((v) => selectedVehicles.includes(v.id));
+      const tripData = {
+        name: tripName || "Unnamed Trip",
+        type: tripType || "one-way",
+        pickupHub,
+        dropoffHub,
+        stopPoints,
+        vehicles: vehicles.map((v) => ({ id: v.id, name: v.name, seats: Number(v.seats) })),
+        driverAssignments,
+        scheduleType: scheduleType || "draft",
+        scheduleDate,
+        scheduleTime,
+        endTime,
+        returnTime,
+        returnEndTime,
+        joinCode,
+        organizerPhone: "01012345678",
+        organizerName: "John Doe",
+      };
+
+      await apiRequest("POST", "/api/trips", tripData);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setTripCreated(true);
+    } catch (err) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setIsCreating(false);
+    }
   };
 
   const resetForm = () => {

@@ -972,7 +972,7 @@ export default function CreateTripTab() {
 
           {recurringFreq === "daily" && (
             <View style={styles.exceptionsSection}>
-              <Text style={styles.fieldLabel}>SELECT DAYS</Text>
+              <Text style={styles.fieldLabel}>EXCEPTION DAYS</Text>
               <View style={styles.dayPickerRow}>
                 {([ { key: "Sun", label: "S" }, { key: "Mon", label: "M" }, { key: "Tue", label: "T" }, { key: "Wed", label: "W" }, { key: "Thu", label: "T" }, { key: "Fri", label: "F" }, { key: "Sat", label: "S" } ] as const).map((d) => {
                   const active = !skipDays.includes(d.key);
@@ -1059,33 +1059,6 @@ export default function CreateTripTab() {
           <Pressable onPress={copyCode} style={({ pressed }) => [styles.codeActionBtn, pressed && styles.codeActionPressed]}>
             <Feather name={codeCopied ? "check" : "copy"} size={18} color={Colors.primary} />
             <Text style={styles.codeActionText}>{codeCopied ? "Copied" : "Copy"}</Text>
-          </Pressable>
-          <Pressable onPress={shareCode} style={({ pressed }) => [styles.codeActionBtn, pressed && styles.codeActionPressed]}>
-            <Feather name="share-2" size={18} color={Colors.primary} />
-            <Text style={styles.codeActionText}>Share</Text>
-          </Pressable>
-        </View>
-      </View>
-      <View style={styles.shareOptions}>
-        <Text style={styles.fieldLabel}>QUICK SHARE</Text>
-        <View style={styles.shareRow}>
-          <Pressable onPress={shareCode} style={({ pressed }) => [styles.shareBtn, pressed && styles.shareBtnPressed]}>
-            <View style={[styles.shareIconWrap, { backgroundColor: "rgba(74, 222, 128, 0.12)" }]}>
-              <Feather name="message-circle" size={20} color={Colors.success} />
-            </View>
-            <Text style={styles.shareBtnText}>WhatsApp</Text>
-          </Pressable>
-          <Pressable onPress={shareCode} style={({ pressed }) => [styles.shareBtn, pressed && styles.shareBtnPressed]}>
-            <View style={[styles.shareIconWrap, { backgroundColor: "rgba(96, 165, 250, 0.12)" }]}>
-              <Feather name="mail" size={20} color="#60A5FA" />
-            </View>
-            <Text style={styles.shareBtnText}>Email</Text>
-          </Pressable>
-          <Pressable onPress={shareCode} style={({ pressed }) => [styles.shareBtn, pressed && styles.shareBtnPressed]}>
-            <View style={[styles.shareIconWrap, { backgroundColor: "rgba(255, 186, 8, 0.12)" }]}>
-              <Feather name="smartphone" size={20} color={Colors.warning} />
-            </View>
-            <Text style={styles.shareBtnText}>SMS</Text>
           </Pressable>
         </View>
       </View>

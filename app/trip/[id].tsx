@@ -14,7 +14,7 @@ import {
 import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Feather } from "@expo/vector-icons";
+import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/query-client";
@@ -84,11 +84,16 @@ export default function TripDetailScreen() {
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const isOrganizer = true;
 
+  const [optionsMenuVisible, setOptionsMenuVisible] = useState(false);
   const [editDriverModal, setEditDriverModal] = useState(false);
   const [editingDriver, setEditingDriver] = useState<TripDetail["driverAssignments"][0] | null>(null);
   const [editFirstName, setEditFirstName] = useState("");
   const [editLastName, setEditLastName] = useState("");
   const [editPhone, setEditPhone] = useState("");
+  const [editVehicleModal, setEditVehicleModal] = useState(false);
+  const [editingVehicleIndex, setEditingVehicleIndex] = useState<number | null>(null);
+  const [editVehicleName, setEditVehicleName] = useState("");
+  const [editVehicleSeats, setEditVehicleSeats] = useState("");
 
   const { data: trip, isLoading } = useQuery<TripDetail>({
     queryKey: ["/api/trips", id],
@@ -119,17 +124,6 @@ export default function TripDetailScreen() {
   const kickRiderMutation = useMutation({
     mutationFn: async (joinRequestId: string) => {
       await apiRequest("POST", `/api/trips/${id}/kick-rider`, { joinRequestId });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    },
-  });
-
-  const kickDriverMutation = useMutation({
-    mutationFn: async (assignmentId: string) => {
-      await apiRequest("POST", `/api/trips/${id}/kick-driver`, { assignmentId });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
@@ -173,19 +167,6 @@ export default function TripDetailScreen() {
     }
   };
 
-  const handleKickDriver = (da: TripDetail["driverAssignments"][0]) => {
-    if (Platform.OS === "web") {
-      if (confirm(`Remove driver ${da.driverFirstName} ${da.driverLastName}?`)) {
-        kickDriverMutation.mutate(da.id);
-      }
-    } else {
-      Alert.alert("Remove Driver", `Remove ${da.driverFirstName} ${da.driverLastName}?`, [
-        { text: "Cancel", style: "cancel" },
-        { text: "Remove", style: "destructive", onPress: () => kickDriverMutation.mutate(da.id) },
-      ]);
-    }
-  };
-
   const handleEditDriver = (da: TripDetail["driverAssignments"][0]) => {
     setEditingDriver(da);
     setEditFirstName(da.driverFirstName);
@@ -202,6 +183,52 @@ export default function TripDetailScreen() {
       driverLastName: editLastName,
       driverPhone: editPhone,
     });
+  };
+
+  const handleEditVehicle = (index: number) => {
+    if (!trip) return;
+    const v = trip.vehicles[index];
+    setEditingVehicleIndex(index);
+    setEditVehicleName(v.name);
+    setEditVehicleSeats(String(v.seats));
+    setEditVehicleModal(true);
+  };
+
+  const handleDeleteTrip = () => {
+    setOptionsMenuVisible(false);
+    if (Platform.OS === "web") {
+      if (confirm("Are you sure you want to delete this trip? This cannot be undone.")) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      }
+    } else {
+      Alert.alert("Delete Trip", "Are you sure you want to delete this trip? This cannot be undone.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete", style: "destructive", onPress: () => {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        }},
+      ]);
+    }
+  };
+
+  const handleSkipTomorrow = () => {
+    setOptionsMenuVisible(false);
+    if (Platform.OS === "web") {
+      if (confirm("Skip tomorrow's trip occurrence?")) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+    } else {
+      Alert.alert("Skip Tomorrow", "Skip tomorrow's trip occurrence?", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Skip", onPress: () => {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        }},
+      ]);
+    }
+  };
+
+  const handleEditTrip = () => {
+    setOptionsMenuVisible(false);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
   if (isLoading) {
@@ -245,13 +272,6 @@ export default function TripDetailScreen() {
     { name: trip.dropoffHub, type: "end", coords: trip.dropoffHubCoords },
   ];
 
-  const markerColor = (type: string) => {
-    if (type === "start") return Colors.success;
-    if (type === "end") return Colors.primary;
-    if (type === "rest") return Colors.accent;
-    return Colors.warning;
-  };
-
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
@@ -275,11 +295,16 @@ export default function TripDetailScreen() {
           >
             <Feather name="arrow-left" size={22} color={Colors.text} />
           </Pressable>
-          <View style={styles.topActions}>
-            <Pressable onPress={handleShare} style={styles.topActionBtn}>
-              <Feather name="share" size={18} color={Colors.textMuted} />
-            </Pressable>
-          </View>
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setOptionsMenuVisible(true);
+            }}
+            style={styles.topActionBtn}
+            hitSlop={12}
+          >
+            <Feather name="more-vertical" size={20} color={Colors.text} />
+          </Pressable>
         </View>
 
         <View style={styles.tripHeader}>
@@ -340,36 +365,31 @@ export default function TripDetailScreen() {
           <RouteMap stops={routeStops} />
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Route</Text>
-          <View style={styles.routeCard}>
-            {routeStops.map((stop, i) => (
-              <View key={i}>
-                <View style={styles.routeStop}>
-                  <View style={styles.routeIndicator}>
-                    <View
-                      style={[
-                        styles.routeDot,
-                        { borderColor: markerColor(stop.type), backgroundColor: markerColor(stop.type) },
-                      ]}
-                    />
-                  </View>
-                  <View style={styles.routeInfo}>
-                    <Text style={styles.routeName}>{stop.name}</Text>
-                    <Text style={styles.routeType}>
-                      {i === 0 ? "Pickup Hub" : i === routeStops.length - 1 ? "Drop-off Hub" : stop.type === "rest" ? "Rest Stop" : stop.type === "pickup" ? "Pickup Stop" : "Drop-off Stop"}
-                    </Text>
-                  </View>
+        {trip.vehicles.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Vehicles</Text>
+            {trip.vehicles.map((vehicle, i) => (
+              <View key={vehicle.id} style={styles.vehicleCard}>
+                <View style={styles.vehicleAvatar}>
+                  <MaterialCommunityIcons name="car" size={20} color={Colors.primary} />
                 </View>
-                {i < routeStops.length - 1 && (
-                  <View style={styles.routeLineWrap}>
-                    <View style={styles.routeLineSegment} />
-                  </View>
+                <View style={styles.vehicleInfo}>
+                  <Text style={styles.vehicleName}>{vehicle.name}</Text>
+                  <Text style={styles.vehicleSeats}>{vehicle.seats} seats</Text>
+                </View>
+                {isOrganizer && (
+                  <Pressable
+                    onPress={() => handleEditVehicle(i)}
+                    style={styles.vehicleEditBtn}
+                    hitSlop={8}
+                  >
+                    <Feather name="edit-2" size={16} color={Colors.primary} />
+                  </Pressable>
                 )}
               </View>
             ))}
           </View>
-        </View>
+        )}
 
         {trip.driverAssignments.length > 0 && (
           <View style={styles.section}>
@@ -395,22 +415,13 @@ export default function TripDetailScreen() {
                     )}
                   </View>
                   {isOrganizer && (
-                    <View style={styles.driverActions}>
-                      <Pressable
-                        onPress={() => handleEditDriver(driver)}
-                        style={styles.driverActionBtn}
-                        hitSlop={8}
-                      >
-                        <Feather name="edit-2" size={16} color={Colors.primary} />
-                      </Pressable>
-                      <Pressable
-                        onPress={() => handleKickDriver(driver)}
-                        style={styles.driverActionBtn}
-                        hitSlop={8}
-                      >
-                        <Feather name="user-minus" size={16} color={Colors.error} />
-                      </Pressable>
-                    </View>
+                    <Pressable
+                      onPress={() => handleEditDriver(driver)}
+                      style={styles.driverActionBtn}
+                      hitSlop={8}
+                    >
+                      <Feather name="edit-2" size={16} color={Colors.primary} />
+                    </Pressable>
                   )}
                 </View>
               );
@@ -541,6 +552,45 @@ export default function TripDetailScreen() {
       </ScrollView>
 
       <Modal
+        visible={optionsMenuVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setOptionsMenuVisible(false)}
+      >
+        <Pressable style={styles.optionsOverlay} onPress={() => setOptionsMenuVisible(false)}>
+          <View style={[styles.optionsMenu, { top: (insets.top || webTopInset) + 12, right: 20 }]}>
+            <Pressable
+              onPress={handleEditTrip}
+              style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
+            >
+              <Feather name="edit-3" size={18} color={Colors.text} />
+              <Text style={styles.optionText}>Edit Trip</Text>
+            </Pressable>
+
+            {trip.scheduleType === "recurring" && (
+              <Pressable
+                onPress={handleSkipTomorrow}
+                style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
+              >
+                <Feather name="skip-forward" size={18} color={Colors.warning} />
+                <Text style={[styles.optionText, { color: Colors.warning }]}>Skip Tomorrow</Text>
+              </Pressable>
+            )}
+
+            <View style={styles.optionDivider} />
+
+            <Pressable
+              onPress={handleDeleteTrip}
+              style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
+            >
+              <Feather name="trash-2" size={18} color={Colors.error} />
+              <Text style={[styles.optionText, { color: Colors.error }]}>Delete Trip</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
+
+      <Modal
         visible={editDriverModal}
         transparent
         animationType="slide"
@@ -601,6 +651,57 @@ export default function TripDetailScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      <Modal
+        visible={editVehicleModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditVehicleModal(false)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setEditVehicleModal(false)}>
+          <Pressable style={styles.modalContent} onPress={() => {}}>
+            <View style={styles.modalHandle} />
+            <Text style={styles.modalTitle}>Edit Vehicle</Text>
+
+            <Text style={styles.inputLabel}>Vehicle Name</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editVehicleName}
+              onChangeText={setEditVehicleName}
+              placeholderTextColor={Colors.textMuted}
+              placeholder="e.g. Toyota HiAce"
+            />
+
+            <Text style={styles.inputLabel}>Seats</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editVehicleSeats}
+              onChangeText={setEditVehicleSeats}
+              placeholderTextColor={Colors.textMuted}
+              placeholder="Number of seats"
+              keyboardType="number-pad"
+            />
+
+            <View style={styles.modalActions}>
+              <Pressable
+                onPress={() => setEditVehicleModal(false)}
+                style={({ pressed }) => [styles.modalCancelBtn, pressed && styles.btnPressed]}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                  setEditVehicleModal(false);
+                }}
+                style={({ pressed }) => [styles.modalSaveBtn, pressed && styles.btnPressed]}
+              >
+                <Text style={styles.modalSaveText}>Save</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -653,13 +754,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  topActions: {
-    flexDirection: "row",
-    gap: 8,
-  },
   topActionBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: 12,
     backgroundColor: Colors.surface,
     alignItems: "center",
@@ -795,49 +892,43 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_600SemiBold",
     color: Colors.text,
   },
-  routeCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 16,
-    padding: 18,
-  },
-  routeStop: {
+  vehicleCard: {
     flexDirection: "row",
     alignItems: "center",
+    backgroundColor: Colors.surface,
+    borderRadius: 14,
+    padding: 16,
     gap: 14,
   },
-  routeIndicator: {
-    width: 20,
+  vehicleAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "rgba(255, 107, 53, 0.1)",
     alignItems: "center",
+    justifyContent: "center",
   },
-  routeDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 2,
-  },
-  routeInfo: {
+  vehicleInfo: {
     flex: 1,
-    gap: 2,
+    gap: 3,
   },
-  routeName: {
+  vehicleName: {
     fontSize: 15,
     fontFamily: "Outfit_600SemiBold",
     color: Colors.text,
   },
-  routeType: {
-    fontSize: 12,
+  vehicleSeats: {
+    fontSize: 13,
     fontFamily: "Outfit_400Regular",
     color: Colors.textMuted,
   },
-  routeLineWrap: {
-    marginLeft: 9,
-    height: 22,
+  vehicleEditBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: Colors.background,
+    alignItems: "center",
     justifyContent: "center",
-  },
-  routeLineSegment: {
-    width: 2,
-    height: 22,
-    backgroundColor: Colors.border,
   },
   driverCard: {
     flexDirection: "row",
@@ -873,10 +964,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: "Outfit_400Regular",
     color: Colors.primary,
-  },
-  driverActions: {
-    flexDirection: "row",
-    gap: 12,
   },
   driverActionBtn: {
     width: 36,
@@ -1093,6 +1180,42 @@ const styles = StyleSheet.create({
   btnPressed: {
     opacity: 0.85,
     transform: [{ scale: 0.98 }],
+  },
+  optionsOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+  },
+  optionsMenu: {
+    position: "absolute",
+    backgroundColor: Colors.surface,
+    borderRadius: 14,
+    paddingVertical: 6,
+    minWidth: 200,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  optionItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+  },
+  optionItemPressed: {
+    backgroundColor: Colors.background,
+  },
+  optionText: {
+    fontSize: 15,
+    fontFamily: "Outfit_500Medium",
+    color: Colors.text,
+  },
+  optionDivider: {
+    height: 1,
+    backgroundColor: Colors.border,
+    marginHorizontal: 14,
   },
   modalOverlay: {
     flex: 1,

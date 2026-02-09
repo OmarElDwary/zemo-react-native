@@ -7,6 +7,9 @@ import {
   ScrollView,
   ActivityIndicator,
   Share,
+  Alert,
+  Modal,
+  TextInput,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
@@ -16,6 +19,8 @@ import * as Haptics from "expo-haptics";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/query-client";
 import Colors from "@/constants/colors";
+import { useState, useMemo } from "react";
+import MapView, { Marker, Polyline, PROVIDER_DEFAULT } from "react-native-maps";
 
 interface JoinRequest {
   id: string;
@@ -28,17 +33,25 @@ interface JoinRequest {
   createdAt: string;
 }
 
+interface Coords {
+  lat: number;
+  lng: number;
+}
+
 interface TripDetail {
   id: string;
   name: string;
   type: string;
   pickupHub: string;
+  pickupHubCoords?: Coords;
   dropoffHub: string;
+  dropoffHubCoords?: Coords;
   stopPoints: Array<{
     id: string;
     name: string;
     type: string;
     order: number;
+    coords?: Coords;
   }>;
   vehicles: Array<{
     id: string;
@@ -69,6 +82,13 @@ export default function TripDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
+  const isOrganizer = true;
+
+  const [editDriverModal, setEditDriverModal] = useState(false);
+  const [editingDriver, setEditingDriver] = useState<TripDetail["driverAssignments"][0] | null>(null);
+  const [editFirstName, setEditFirstName] = useState("");
+  const [editLastName, setEditLastName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
 
   const { data: trip, isLoading } = useQuery<TripDetail>({
     queryKey: ["/api/trips", id],
@@ -80,6 +100,7 @@ export default function TripDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
   });
@@ -90,7 +111,43 @@ export default function TripDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    },
+  });
+
+  const kickRiderMutation = useMutation({
+    mutationFn: async (joinRequestId: string) => {
+      await apiRequest("POST", `/api/trips/${id}/kick-rider`, { joinRequestId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    },
+  });
+
+  const kickDriverMutation = useMutation({
+    mutationFn: async (assignmentId: string) => {
+      await apiRequest("POST", `/api/trips/${id}/kick-driver`, { assignmentId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    },
+  });
+
+  const updateDriverMutation = useMutation({
+    mutationFn: async (data: { assignmentId: string; driverFirstName: string; driverLastName: string; driverPhone: string }) => {
+      await apiRequest("POST", `/api/trips/${id}/update-driver`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setEditDriverModal(false);
+      setEditingDriver(null);
     },
   });
 
@@ -101,6 +158,50 @@ export default function TripDetailScreen() {
         message: `Join my trip "${trip.name}" on Zemo! Use code: ${trip.joinCode}`,
       });
     } catch {}
+  };
+
+  const handleKickRider = (req: JoinRequest) => {
+    if (Platform.OS === "web") {
+      if (confirm(`Remove ${req.requesterName || "this rider"} from the trip?`)) {
+        kickRiderMutation.mutate(req.id);
+      }
+    } else {
+      Alert.alert("Remove Rider", `Remove ${req.requesterName || "this rider"} from the trip?`, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Remove", style: "destructive", onPress: () => kickRiderMutation.mutate(req.id) },
+      ]);
+    }
+  };
+
+  const handleKickDriver = (da: TripDetail["driverAssignments"][0]) => {
+    if (Platform.OS === "web") {
+      if (confirm(`Remove driver ${da.driverFirstName} ${da.driverLastName}?`)) {
+        kickDriverMutation.mutate(da.id);
+      }
+    } else {
+      Alert.alert("Remove Driver", `Remove ${da.driverFirstName} ${da.driverLastName}?`, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Remove", style: "destructive", onPress: () => kickDriverMutation.mutate(da.id) },
+      ]);
+    }
+  };
+
+  const handleEditDriver = (da: TripDetail["driverAssignments"][0]) => {
+    setEditingDriver(da);
+    setEditFirstName(da.driverFirstName);
+    setEditLastName(da.driverLastName);
+    setEditPhone(da.driverPhone);
+    setEditDriverModal(true);
+  };
+
+  const handleSaveDriver = () => {
+    if (!editingDriver) return;
+    updateDriverMutation.mutate({
+      assignmentId: editingDriver.id,
+      driverFirstName: editFirstName,
+      driverLastName: editLastName,
+      driverPhone: editPhone,
+    });
   };
 
   if (isLoading) {
@@ -118,10 +219,7 @@ export default function TripDetailScreen() {
         <StatusBar style="light" />
         <Feather name="alert-circle" size={40} color={Colors.textMuted} />
         <Text style={styles.emptyText}>Trip not found</Text>
-        <Pressable
-          onPress={() => router.back()}
-          style={styles.emptyBtn}
-        >
+        <Pressable onPress={() => router.back()} style={styles.emptyBtn}>
           <Text style={styles.emptyBtnText}>Go Back</Text>
         </Pressable>
       </View>
@@ -130,7 +228,6 @@ export default function TripDetailScreen() {
 
   const pendingRequests = trip.joinRequests.filter((r) => r.status === "pending");
   const acceptedRequests = trip.joinRequests.filter((r) => r.status === "accepted");
-  const rejectedRequests = trip.joinRequests.filter((r) => r.status === "rejected");
   const totalSeats = trip.vehicles.reduce((sum, v) => sum + v.seats, 0);
 
   const scheduleText =
@@ -143,10 +240,42 @@ export default function TripDetailScreen() {
           : "Draft";
 
   const routeStops = [
-    { name: trip.pickupHub, type: "start" },
-    ...trip.stopPoints.sort((a, b) => a.order - b.order).map((s) => ({ name: s.name, type: s.type })),
-    { name: trip.dropoffHub, type: "end" },
+    { name: trip.pickupHub, type: "start", coords: trip.pickupHubCoords },
+    ...trip.stopPoints.sort((a, b) => a.order - b.order).map((s) => ({ name: s.name, type: s.type, coords: s.coords })),
+    { name: trip.dropoffHub, type: "end", coords: trip.dropoffHubCoords },
   ];
+
+  const mapMarkers = routeStops.filter((s) => s.coords);
+  const polylineCoords = mapMarkers.map((s) => ({
+    latitude: s.coords!.lat,
+    longitude: s.coords!.lng,
+  }));
+
+  const hasMap = mapMarkers.length >= 2;
+
+  const markerColor = (type: string) => {
+    if (type === "start") return Colors.success;
+    if (type === "end") return Colors.primary;
+    if (type === "rest") return Colors.accent;
+    return Colors.warning;
+  };
+
+  const initialRegion = hasMap
+    ? (() => {
+        const lats = mapMarkers.map((m) => m.coords!.lat);
+        const lngs = mapMarkers.map((m) => m.coords!.lng);
+        const minLat = Math.min(...lats);
+        const maxLat = Math.max(...lats);
+        const minLng = Math.min(...lngs);
+        const maxLng = Math.max(...lngs);
+        return {
+          latitude: (minLat + maxLat) / 2,
+          longitude: (minLng + maxLng) / 2,
+          latitudeDelta: (maxLat - minLat) * 1.5 + 0.02,
+          longitudeDelta: (maxLng - minLng) * 1.5 + 0.02,
+        };
+      })()
+    : undefined;
 
   return (
     <View style={styles.container}>
@@ -172,10 +301,7 @@ export default function TripDetailScreen() {
             <Feather name="arrow-left" size={22} color={Colors.text} />
           </Pressable>
           <View style={styles.topActions}>
-            <Pressable
-              onPress={handleShare}
-              style={styles.topActionBtn}
-            >
+            <Pressable onPress={handleShare} style={styles.topActionBtn}>
               <Feather name="share" size={18} color={Colors.textMuted} />
             </Pressable>
           </View>
@@ -189,7 +315,7 @@ export default function TripDetailScreen() {
                 {trip.scheduleType === "now" ? "Active" : trip.scheduleType === "draft" ? "Draft" : "Scheduled"}
               </Text>
             </View>
-            <View style={[styles.typeBadge]}>
+            <View style={styles.typeBadge}>
               <Feather name={trip.type === "round-trip" ? "repeat" : "arrow-right"} size={12} color={Colors.textMuted} />
               <Text style={styles.typeText}>{trip.type === "round-trip" ? "Round Trip" : "One-Way"}</Text>
             </View>
@@ -228,14 +354,60 @@ export default function TripDetailScreen() {
               <Text style={styles.joinCodeLabel}>JOIN CODE</Text>
               <Text style={styles.joinCodeValue}>{trip.joinCode}</Text>
             </View>
-            <Pressable
-              onPress={handleShare}
-              style={({ pressed }) => [styles.shareBtn, pressed && styles.btnPressed]}
-            >
+            <Pressable onPress={handleShare} style={({ pressed }) => [styles.shareBtn, pressed && styles.btnPressed]}>
               <Feather name="share-2" size={16} color={Colors.primary} />
             </Pressable>
           </View>
         </View>
+
+        {hasMap && initialRegion && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Route Map</Text>
+            <View style={styles.mapContainer}>
+              <MapView
+                provider={PROVIDER_DEFAULT}
+                style={styles.map}
+                initialRegion={initialRegion}
+                scrollEnabled={false}
+                zoomEnabled={false}
+                pitchEnabled={false}
+                rotateEnabled={false}
+              >
+                {mapMarkers.map((stop, i) => (
+                  <Marker
+                    key={i}
+                    coordinate={{ latitude: stop.coords!.lat, longitude: stop.coords!.lng }}
+                    title={stop.name}
+                    description={
+                      stop.type === "start" ? "Pickup Hub" : stop.type === "end" ? "Drop-off Hub" : "Stop"
+                    }
+                    pinColor={markerColor(stop.type)}
+                  />
+                ))}
+                <Polyline
+                  coordinates={polylineCoords}
+                  strokeColor={Colors.primary}
+                  strokeWidth={3}
+                  lineDashPattern={[6, 4]}
+                />
+              </MapView>
+              <View style={styles.mapLegend}>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: Colors.success }]} />
+                  <Text style={styles.legendText}>Pickup</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: Colors.warning }]} />
+                  <Text style={styles.legendText}>Stops</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: Colors.primary }]} />
+                  <Text style={styles.legendText}>Drop-off</Text>
+                </View>
+              </View>
+            </View>
+          </View>
+        )}
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Route</Text>
@@ -247,8 +419,7 @@ export default function TripDetailScreen() {
                     <View
                       style={[
                         styles.routeDot,
-                        i === 0 && styles.routeDotStart,
-                        i === routeStops.length - 1 && styles.routeDotEnd,
+                        { borderColor: markerColor(stop.type), backgroundColor: markerColor(stop.type) },
                       ]}
                     />
                   </View>
@@ -292,12 +463,67 @@ export default function TripDetailScreen() {
                       </Text>
                     )}
                   </View>
-                  <Pressable onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}>
-                    <Feather name="phone" size={18} color={Colors.primary} />
-                  </Pressable>
+                  {isOrganizer && (
+                    <View style={styles.driverActions}>
+                      <Pressable
+                        onPress={() => handleEditDriver(driver)}
+                        style={styles.driverActionBtn}
+                        hitSlop={8}
+                      >
+                        <Feather name="edit-2" size={16} color={Colors.primary} />
+                      </Pressable>
+                      <Pressable
+                        onPress={() => handleKickDriver(driver)}
+                        style={styles.driverActionBtn}
+                        hitSlop={8}
+                      >
+                        <Feather name="user-minus" size={16} color={Colors.error} />
+                      </Pressable>
+                    </View>
+                  )}
                 </View>
               );
             })}
+          </View>
+        )}
+
+        {acceptedRequests.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Riders</Text>
+              <Text style={styles.riderCountText}>
+                {acceptedRequests.length} / {totalSeats} seats
+              </Text>
+            </View>
+            {acceptedRequests.map((req) => (
+              <View key={req.id} style={styles.riderCard}>
+                <View style={styles.riderCardTop}>
+                  <View style={styles.riderAvatar}>
+                    <Feather name="user" size={16} color={Colors.success} />
+                  </View>
+                  <View style={styles.riderInfo}>
+                    <Text style={styles.riderName}>{req.requesterName || "Unknown"}</Text>
+                    <Text style={styles.riderPhone}>{req.requesterPhone}</Text>
+                  </View>
+                  {isOrganizer && (
+                    <Pressable
+                      onPress={() => handleKickRider(req)}
+                      style={styles.kickBtn}
+                      hitSlop={8}
+                    >
+                      <Feather name="user-minus" size={14} color={Colors.error} />
+                    </Pressable>
+                  )}
+                </View>
+                <View style={styles.riderRoute}>
+                  <View style={[styles.riderRouteDot, { backgroundColor: Colors.success }]} />
+                  <Text style={styles.riderRouteText} numberOfLines={1}>{req.pickup}</Text>
+                  <Feather name="arrow-right" size={11} color={Colors.textMuted} />
+                  <View style={[styles.riderRouteDot, { backgroundColor: Colors.primary }]} />
+                  <Text style={styles.riderRouteText} numberOfLines={1}>{req.dropoff}</Text>
+                </View>
+              </View>
+            ))}
           </View>
         )}
 
@@ -361,48 +587,7 @@ export default function TripDetailScreen() {
           </View>
         )}
 
-        {acceptedRequests.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Riders</Text>
-              <Text style={styles.riderCountText}>
-                {acceptedRequests.length} / {totalSeats} seats
-              </Text>
-            </View>
-            {acceptedRequests.map((req) => (
-              <View key={req.id} style={styles.riderRow}>
-                <View style={[styles.riderDot, { backgroundColor: Colors.success }]} />
-                <View style={styles.riderInfo}>
-                  <Text style={styles.riderName}>{req.requesterName || "Unknown"}</Text>
-                  <Text style={styles.riderStop}>
-                    {req.pickup} → {req.dropoff}
-                  </Text>
-                </View>
-                <Text style={[styles.riderStatus, { color: Colors.success }]}>accepted</Text>
-              </View>
-            ))}
-          </View>
-        )}
-
-        {rejectedRequests.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Declined</Text>
-            {rejectedRequests.map((req) => (
-              <View key={req.id} style={[styles.riderRow, { opacity: 0.5 }]}>
-                <View style={[styles.riderDot, { backgroundColor: Colors.error }]} />
-                <View style={styles.riderInfo}>
-                  <Text style={styles.riderName}>{req.requesterName || "Unknown"}</Text>
-                  <Text style={styles.riderStop}>
-                    {req.pickup} → {req.dropoff}
-                  </Text>
-                </View>
-                <Text style={[styles.riderStatus, { color: Colors.error }]}>declined</Text>
-              </View>
-            ))}
-          </View>
-        )}
-
-        {trip.joinRequests.length === 0 && (
+        {trip.joinRequests.length === 0 && trip.driverAssignments.length === 0 && (
           <View style={styles.emptyRiders}>
             <Feather name="users" size={24} color={Colors.textMuted} />
             <Text style={styles.emptyRidersText}>
@@ -423,6 +608,68 @@ export default function TripDetailScreen() {
 
         <View style={{ height: 30 }} />
       </ScrollView>
+
+      <Modal
+        visible={editDriverModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditDriverModal(false)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setEditDriverModal(false)}>
+          <Pressable style={styles.modalContent} onPress={() => {}}>
+            <View style={styles.modalHandle} />
+            <Text style={styles.modalTitle}>Edit Driver</Text>
+
+            <Text style={styles.inputLabel}>First Name</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editFirstName}
+              onChangeText={setEditFirstName}
+              placeholderTextColor={Colors.textMuted}
+              placeholder="First name"
+            />
+
+            <Text style={styles.inputLabel}>Last Name</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editLastName}
+              onChangeText={setEditLastName}
+              placeholderTextColor={Colors.textMuted}
+              placeholder="Last name"
+            />
+
+            <Text style={styles.inputLabel}>Phone</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editPhone}
+              onChangeText={setEditPhone}
+              placeholderTextColor={Colors.textMuted}
+              placeholder="Phone number"
+              keyboardType="phone-pad"
+            />
+
+            <View style={styles.modalActions}>
+              <Pressable
+                onPress={() => setEditDriverModal(false)}
+                style={({ pressed }) => [styles.modalCancelBtn, pressed && styles.btnPressed]}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={handleSaveDriver}
+                style={({ pressed }) => [styles.modalSaveBtn, pressed && styles.btnPressed]}
+                disabled={updateDriverMutation.isPending}
+              >
+                {updateDriverMutation.isPending ? (
+                  <ActivityIndicator color={Colors.black} size="small" />
+                ) : (
+                  <Text style={styles.modalSaveText}>Save</Text>
+                )}
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -617,6 +864,37 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_600SemiBold",
     color: Colors.text,
   },
+  mapContainer: {
+    borderRadius: 16,
+    overflow: "hidden",
+    backgroundColor: Colors.surface,
+  },
+  map: {
+    width: "100%",
+    height: 220,
+  },
+  mapLegend: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 20,
+    paddingVertical: 10,
+    backgroundColor: Colors.surface,
+  },
+  legendItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  legendDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  legendText: {
+    fontSize: 12,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textMuted,
+  },
   routeCard: {
     backgroundColor: Colors.surface,
     borderRadius: 16,
@@ -636,16 +914,6 @@ const styles = StyleSheet.create({
     height: 12,
     borderRadius: 6,
     borderWidth: 2,
-    borderColor: Colors.textMuted,
-    backgroundColor: "transparent",
-  },
-  routeDotStart: {
-    borderColor: Colors.success,
-    backgroundColor: Colors.success,
-  },
-  routeDotEnd: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primary,
   },
   routeInfo: {
     flex: 1,
@@ -706,6 +974,81 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_400Regular",
     color: Colors.primary,
   },
+  driverActions: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  driverActionBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: Colors.background,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  riderCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: 14,
+    padding: 14,
+    gap: 10,
+  },
+  riderCardTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  riderAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: "rgba(74, 222, 128, 0.1)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  riderInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  riderName: {
+    fontSize: 15,
+    fontFamily: "Outfit_600SemiBold",
+    color: Colors.text,
+  },
+  riderPhone: {
+    fontSize: 12,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textMuted,
+  },
+  riderRoute: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginLeft: 50,
+  },
+  riderRouteDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  riderRouteText: {
+    fontSize: 12,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textSecondary,
+    flex: 1,
+  },
+  kickBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: "rgba(255, 77, 77, 0.1)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  riderCountText: {
+    fontSize: 13,
+    fontFamily: "Outfit_500Medium",
+    color: Colors.textMuted,
+  },
   pendingCountBadge: {
     backgroundColor: Colors.warning,
     borderRadius: 10,
@@ -716,16 +1059,14 @@ const styles = StyleSheet.create({
   },
   pendingCountText: {
     fontSize: 12,
-    fontFamily: "Outfit_700Bold",
+    fontFamily: "Outfit_600SemiBold",
     color: Colors.black,
   },
   requestCard: {
     backgroundColor: Colors.surface,
     borderRadius: 14,
     padding: 16,
-    gap: 14,
-    borderWidth: 1,
-    borderColor: "rgba(255, 186, 8, 0.2)",
+    gap: 12,
   },
   requestTop: {
     flexDirection: "row",
@@ -735,8 +1076,8 @@ const styles = StyleSheet.create({
   requestAvatar: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(255, 186, 8, 0.12)",
+    borderRadius: 12,
+    backgroundColor: "rgba(255, 186, 8, 0.1)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -755,10 +1096,8 @@ const styles = StyleSheet.create({
     color: Colors.textMuted,
   },
   requestStops: {
-    backgroundColor: Colors.background,
-    borderRadius: 10,
-    padding: 12,
-    gap: 8,
+    gap: 6,
+    marginLeft: 52,
   },
   requestStopRow: {
     flexDirection: "row",
@@ -766,32 +1105,32 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   requestStopDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   requestStopLabel: {
     fontSize: 12,
     fontFamily: "Outfit_500Medium",
     color: Colors.textMuted,
-    width: 55,
   },
   requestStopValue: {
+    fontSize: 13,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textSecondary,
     flex: 1,
-    fontSize: 14,
-    fontFamily: "Outfit_500Medium",
-    color: Colors.text,
   },
   requestActions: {
     flexDirection: "row",
     gap: 10,
+    marginTop: 4,
   },
   rejectBtn: {
-    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
     gap: 6,
+    flex: 1,
+    justifyContent: "center",
     paddingVertical: 12,
     borderRadius: 12,
     borderWidth: 1.5,
@@ -803,63 +1142,26 @@ const styles = StyleSheet.create({
     color: Colors.error,
   },
   acceptBtn: {
-    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
     gap: 6,
+    flex: 1,
+    justifyContent: "center",
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: Colors.success,
+    backgroundColor: Colors.primary,
   },
   acceptBtnText: {
     fontSize: 14,
     fontFamily: "Outfit_600SemiBold",
     color: Colors.black,
   },
-  riderCountText: {
-    fontSize: 13,
-    fontFamily: "Outfit_500Medium",
-    color: Colors.textMuted,
-  },
-  riderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surface,
-    borderRadius: 12,
-    padding: 14,
-    gap: 12,
-  },
-  riderDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  riderInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  riderName: {
-    fontSize: 14,
-    fontFamily: "Outfit_500Medium",
-    color: Colors.text,
-  },
-  riderStop: {
-    fontSize: 12,
-    fontFamily: "Outfit_400Regular",
-    color: Colors.textMuted,
-  },
-  riderStatus: {
-    fontSize: 12,
-    fontFamily: "Outfit_500Medium",
-    textTransform: "capitalize",
-  },
   emptyRiders: {
     alignItems: "center",
     gap: 10,
+    paddingVertical: 30,
     backgroundColor: Colors.surface,
-    borderRadius: 14,
-    padding: 28,
+    borderRadius: 16,
     marginBottom: 24,
   },
   emptyRidersText: {
@@ -867,15 +1169,13 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_400Regular",
     color: Colors.textMuted,
     textAlign: "center",
-    lineHeight: 21,
+    paddingHorizontal: 30,
   },
   actionButtons: {
-    flexDirection: "row",
-    gap: 12,
-    marginTop: 4,
+    gap: 10,
+    marginBottom: 10,
   },
   secondaryBtn: {
-    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -886,12 +1186,87 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
   },
   secondaryBtnLabel: {
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: "Outfit_600SemiBold",
     color: Colors.primary,
   },
   btnPressed: {
     opacity: 0.85,
     transform: [{ scale: 0.98 }],
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    justifyContent: "flex-end",
+  },
+  modalContent: {
+    backgroundColor: Colors.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 24,
+    paddingBottom: 40,
+  },
+  modalHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: Colors.border,
+    alignSelf: "center",
+    marginBottom: 20,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontFamily: "Outfit_700Bold",
+    color: Colors.text,
+    marginBottom: 20,
+  },
+  inputLabel: {
+    fontSize: 13,
+    fontFamily: "Outfit_500Medium",
+    color: Colors.textMuted,
+    marginBottom: 6,
+    marginTop: 8,
+  },
+  modalInput: {
+    backgroundColor: Colors.background,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 15,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.text,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    ...(Platform.OS === "web" ? { outlineStyle: "none" as any } : {}),
+  },
+  modalActions: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 24,
+  },
+  modalCancelBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    alignItems: "center",
+  },
+  modalCancelText: {
+    fontSize: 15,
+    fontFamily: "Outfit_600SemiBold",
+    color: Colors.textMuted,
+  },
+  modalSaveBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: Colors.primary,
+    alignItems: "center",
+  },
+  modalSaveText: {
+    fontSize: 15,
+    fontFamily: "Outfit_600SemiBold",
+    color: Colors.black,
   },
 });

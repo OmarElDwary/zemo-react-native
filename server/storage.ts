@@ -273,7 +273,40 @@ export class MemStorage implements IStorage {
       createdAt: new Date(Date.now() - 24 * 24 * 60 * 60 * 1000).toISOString(),
     };
 
-    [jr1, jr2].forEach((r) => this.joinRequests.set(r.id, r));
+    const jr3: JoinRequest = {
+      id: "seed-jr-3",
+      tripId: "seed-organizer-1",
+      requesterPhone: "01198765432",
+      requesterName: "Sara Ali",
+      pickup: "Mall Entrance",
+      dropoff: "Sunset Beach Resort",
+      status: "accepted",
+      createdAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+
+    const jr4: JoinRequest = {
+      id: "seed-jr-4",
+      tripId: "seed-organizer-1",
+      requesterPhone: "01177771111",
+      requesterName: "Mona Gamal",
+      pickup: "Downtown Station",
+      dropoff: "Sunset Beach Resort",
+      status: "accepted",
+      createdAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+
+    const jr5: JoinRequest = {
+      id: "seed-jr-5",
+      tripId: "seed-organizer-1",
+      requesterPhone: "01144449999",
+      requesterName: "Khaled Youssef",
+      pickup: "Downtown Station",
+      dropoff: "Mall Entrance",
+      status: "pending",
+      createdAt: new Date(Date.now() - 0.5 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+
+    [jr1, jr2, jr3, jr4, jr5].forEach((r) => this.joinRequests.set(r.id, r));
   }
 
   async getUser(id: string): Promise<User | undefined> {

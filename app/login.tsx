@@ -60,14 +60,6 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     Keyboard.dismiss();
-    const emailOk = validatePhone(phone);
-    const passOk = validatePassword(password);
-
-    if (!emailOk || !passOk) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
-
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setIsLoading(true);
     setTimeout(() => {

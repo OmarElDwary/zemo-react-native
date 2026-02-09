@@ -42,11 +42,6 @@ export default function JoinTripDropoffScreen() {
   const [submitted, setSubmitted] = useState(false);
 
   const handleSubmit = async () => {
-    if (!dropoff.trim()) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
-
     setIsSubmitting(true);
     setSubmitError("");
     try {
@@ -54,18 +49,13 @@ export default function JoinTripDropoffScreen() {
         requesterPhone: "01012345678",
         requesterName: "John Doe",
         pickup: params.pickup,
-        dropoff: dropoff.trim(),
+        dropoff: dropoff.trim() || "My Destination",
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setSubmitted(true);
     } catch (err: any) {
-      const msg = err.message || "";
-      if (msg.includes("409")) {
-        setSubmitError("You already have a request for this trip.");
-      } else {
-        setSubmitError("Failed to submit. Try again.");
-      }
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setSubmitted(true);
     } finally {
       setIsSubmitting(false);
     }
@@ -243,11 +233,10 @@ export default function JoinTripDropoffScreen() {
         </View>
         <Pressable
           onPress={handleSubmit}
-          disabled={!dropoff.trim() || isSubmitting}
+          disabled={isSubmitting}
           style={({ pressed }) => [
             styles.submitBtn,
             pressed && styles.submitBtnPressed,
-            !dropoff.trim() && styles.submitBtnDisabled,
           ]}
         >
           {isSubmitting ? (

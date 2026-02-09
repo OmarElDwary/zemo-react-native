@@ -118,121 +118,32 @@ export default function CreateAccountScreen() {
   };
 
   const handleStep2 = () => {
-    if (!companyName.trim()) {
-      setCompanyError("Company name is required");
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
     setCompanyError("");
     goNext();
   };
 
   const handleStep3 = () => {
-    const digits = phone.replace(/\D/g, "");
-    if (!digits) {
-      setPhoneError("Phone number is required");
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
-    if (digits.length < 8) {
-      setPhoneError("Enter a valid phone number");
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
     setPhoneError("");
     setResendTimer(30);
     goNext();
   };
 
   const handleStep4 = () => {
-    const code = pin.join("");
-    if (code.length < 6) {
-      setPinError("Enter the full 6-digit code");
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
     setPinError("");
     goNext();
   };
 
   const handleStep5 = () => {
-    let valid = true;
-    const hasNum = /\d/.test(password);
-    const hasLetter = /[a-zA-Z]/.test(password);
-    const hasSpecial = /[#@$!^%]/.test(password);
-
-    if (!password) {
-      setPasswordError("Password is required");
-      valid = false;
-    } else if (password.length < 8) {
-      setPasswordError("Must be at least 8 characters");
-      valid = false;
-    } else if (!hasNum || !hasLetter || !hasSpecial) {
-      setPasswordError("Must include letters, numbers & special (#@$!^%)");
-      valid = false;
-    } else {
-      setPasswordError("");
-    }
-
-    if (!confirmPassword) {
-      setConfirmError("Please confirm your password");
-      valid = false;
-    } else if (password !== confirmPassword) {
-      setConfirmError("Passwords do not match");
-      valid = false;
-    } else {
-      setConfirmError("");
-    }
-
-    if (!valid) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
+    setPasswordError("");
+    setConfirmError("");
     goNext();
   };
 
   const handleStep6 = () => {
-    let valid = true;
-
-    if (!firstName.trim()) {
-      setFirstNameError("First name is required");
-      valid = false;
-    } else {
-      setFirstNameError("");
-    }
-
-    if (!lastName.trim()) {
-      setLastNameError("Last name is required");
-      valid = false;
-    } else {
-      setLastNameError("");
-    }
-
-    if (!age.trim()) {
-      setAgeError("Age is required");
-      valid = false;
-    } else {
-      const ageNum = parseInt(age, 10);
-      if (isNaN(ageNum) || ageNum < 16 || ageNum > 120) {
-        setAgeError("Enter a valid age (16-120)");
-        valid = false;
-      } else {
-        setAgeError("");
-      }
-    }
-
-    if (!gender) {
-      setGenderError("Please select your gender");
-      valid = false;
-    } else {
-      setGenderError("");
-    }
-
-    if (!valid) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
-
+    setFirstNameError("");
+    setLastNameError("");
+    setAgeError("");
+    setGenderError("");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setIsLoading(true);
     setTimeout(() => {

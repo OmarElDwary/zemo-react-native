@@ -62,17 +62,6 @@ export default function ForgotPasswordScreen() {
 
   const handleStep1 = () => {
     Keyboard.dismiss();
-    const digits = phone.replace(/\D/g, "");
-    if (!digits) {
-      setPhoneError("Phone number is required");
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
-    if (digits.length < 8) {
-      setPhoneError("Enter a valid phone number");
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
     setPhoneError("");
     setResendTimer(30);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -80,12 +69,6 @@ export default function ForgotPasswordScreen() {
   };
 
   const handleStep2 = () => {
-    const code = pin.join("");
-    if (code.length < 6) {
-      setPinError("Enter the full 6-digit code");
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
     setPinError("");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setStep(3);
@@ -93,39 +76,8 @@ export default function ForgotPasswordScreen() {
 
   const handleStep3 = () => {
     Keyboard.dismiss();
-    let valid = true;
-    const hasNum = /\d/.test(password);
-    const hasLetter = /[a-zA-Z]/.test(password);
-    const hasSpecial = /[#@$!^%]/.test(password);
-
-    if (!password) {
-      setPasswordError("Password is required");
-      valid = false;
-    } else if (password.length < 8) {
-      setPasswordError("Must be at least 8 characters");
-      valid = false;
-    } else if (!hasNum || !hasLetter || !hasSpecial) {
-      setPasswordError("Must include letters, numbers & special (#@$!^%)");
-      valid = false;
-    } else {
-      setPasswordError("");
-    }
-
-    if (!confirmPassword) {
-      setConfirmError("Please confirm your password");
-      valid = false;
-    } else if (password !== confirmPassword) {
-      setConfirmError("Passwords do not match");
-      valid = false;
-    } else {
-      setConfirmError("");
-    }
-
-    if (!valid) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
-
+    setPasswordError("");
+    setConfirmError("");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setIsLoading(true);
     setTimeout(() => {

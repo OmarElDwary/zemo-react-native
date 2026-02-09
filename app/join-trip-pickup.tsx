@@ -36,10 +36,6 @@ export default function JoinTripPickupScreen() {
   const [pickup, setPickup] = useState("");
 
   const handleNext = () => {
-    if (!pickup.trim()) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push({
       pathname: "/join-trip-dropoff",
@@ -48,7 +44,7 @@ export default function JoinTripPickupScreen() {
         tripName: params.tripName,
         pickupHub: params.pickupHub,
         dropoffHub: params.dropoffHub,
-        pickup: pickup.trim(),
+        pickup: pickup.trim() || "My Location",
       },
     });
   };
@@ -146,11 +142,9 @@ export default function JoinTripPickupScreen() {
       <View style={[styles.bottomBar, { paddingBottom: (insets.bottom || webBottomInset) + 12 }]}>
         <Pressable
           onPress={handleNext}
-          disabled={!pickup.trim()}
           style={({ pressed }) => [
             styles.nextBtn,
             pressed && styles.nextBtnPressed,
-            !pickup.trim() && styles.nextBtnDisabled,
           ]}
         >
           <Text style={styles.nextBtnText}>Next</Text>

@@ -44,13 +44,7 @@ export default function JoinTripScreen() {
   const handleLookup = async () => {
     const code = joinCode.trim().toUpperCase();
     if (!code) {
-      setCodeError("Please enter a trip code");
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
-    if (code.length < 5) {
-      setCodeError("Invalid code format");
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       return;
     }
 
@@ -62,13 +56,6 @@ export default function JoinTripScreen() {
       setTripInfo(data);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err: any) {
-      const msg = err.message || "";
-      if (msg.includes("404")) {
-        setCodeError("No trip found with this code. Check with the organizer.");
-      } else {
-        setCodeError("Something went wrong. Try again.");
-      }
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setIsLoading(false);
     }

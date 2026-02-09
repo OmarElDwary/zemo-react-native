@@ -290,6 +290,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: "Outfit_400Regular",
     color: Colors.text,
+    outlineStyle: "none" as any,
   },
   err: {
     fontSize: 12,

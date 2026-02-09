@@ -406,6 +406,7 @@ const styles = StyleSheet.create({
     color: Colors.text,
     textAlign: "center",
     letterSpacing: 3,
+    outlineStyle: "none" as any,
   },
   errorText: {
     fontSize: 13,

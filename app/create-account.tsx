@@ -968,6 +968,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: "Outfit_400Regular",
     color: Colors.text,
+    outlineStyle: "none" as any,
   },
   err: {
     fontSize: 12,
@@ -1013,6 +1014,7 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontFamily: "Outfit_600SemiBold",
     color: Colors.text,
+    outlineStyle: "none" as any,
   },
   pinBoxFilled: {
     borderColor: Colors.primary,

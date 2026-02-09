@@ -24,7 +24,8 @@ interface StopPoint {
   id: string;
   name: string;
   type: StopPointType;
-  riderName: string;
+  riderFirstName: string;
+  riderLastName: string;
   riderPhone: string;
   order: number;
 }
@@ -71,7 +72,8 @@ export default function CreateTripTab() {
   const [stopPoints, setStopPoints] = useState<StopPoint[]>([]);
   const [newStopName, setNewStopName] = useState("");
   const [newStopType, setNewStopType] = useState<StopPointType>("pickup");
-  const [newRiderName, setNewRiderName] = useState("");
+  const [newRiderFirstName, setNewRiderFirstName] = useState("");
+  const [newRiderLastName, setNewRiderLastName] = useState("");
   const [newRiderPhone, setNewRiderPhone] = useState("");
 
   const [selectedVehicles, setSelectedVehicles] = useState<string[]>([]);
@@ -153,7 +155,7 @@ export default function CreateTripTab() {
 
   const canAddStop = () => {
     if (!newStopName.trim()) return false;
-    if ((newStopType === "pickup" || newStopType === "dropoff") && (!newRiderName.trim() || !newRiderPhone.trim())) return false;
+    if ((newStopType === "pickup" || newStopType === "dropoff") && (!newRiderFirstName.trim() || !newRiderLastName.trim() || !newRiderPhone.trim())) return false;
     return true;
   };
 
@@ -167,13 +169,15 @@ export default function CreateTripTab() {
         id,
         name: newStopName.trim(),
         type: newStopType,
-        riderName: (newStopType === "pickup" || newStopType === "dropoff") ? newRiderName.trim() : "",
+        riderFirstName: (newStopType === "pickup" || newStopType === "dropoff") ? newRiderFirstName.trim() : "",
+        riderLastName: (newStopType === "pickup" || newStopType === "dropoff") ? newRiderLastName.trim() : "",
         riderPhone: (newStopType === "pickup" || newStopType === "dropoff") ? newRiderPhone.trim() : "",
         order: prev.length + 1,
       },
     ]);
     setNewStopName("");
-    setNewRiderName("");
+    setNewRiderFirstName("");
+    setNewRiderLastName("");
     setNewRiderPhone("");
   };
 
@@ -214,7 +218,8 @@ export default function CreateTripTab() {
     setStopPoints([]);
     setNewStopName("");
     setNewStopType("pickup");
-    setNewRiderName("");
+    setNewRiderFirstName("");
+    setNewRiderLastName("");
     setNewRiderPhone("");
     setSelectedVehicles([]);
     setDriverAssignments([]);
@@ -377,8 +382,8 @@ export default function CreateTripTab() {
                 <Text style={styles.routePreviewText}>{sp.name}</Text>
                 <Text style={styles.routePreviewType}>
                   {getStopLabel(sp.type)}
-                  {(sp.type === "pickup" || sp.type === "dropoff") && sp.riderName
-                    ? ` \u00B7 ${sp.riderName}`
+                  {(sp.type === "pickup" || sp.type === "dropoff") && sp.riderFirstName
+                    ? ` \u00B7 ${sp.riderFirstName} ${sp.riderLastName}`
                     : ""}
                 </Text>
               </View>
@@ -400,21 +405,21 @@ export default function CreateTripTab() {
         <Text style={styles.fieldLabel}>ADD A STOP</Text>
         <View style={styles.stopTypeRow}>
           <Pressable
-            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setNewStopType("pickup"); setNewRiderName(""); setNewRiderPhone(""); }}
+            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setNewStopType("pickup"); setNewRiderFirstName(""); setNewRiderLastName(""); setNewRiderPhone(""); }}
             style={[styles.stopTypeChip, newStopType === "pickup" && styles.stopTypeChipActive]}
           >
             <Feather name="log-in" size={14} color={newStopType === "pickup" ? Colors.black : Colors.textMuted} />
             <Text style={[styles.stopTypeText, newStopType === "pickup" && styles.stopTypeTextActive]}>Pickup</Text>
           </Pressable>
           <Pressable
-            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setNewStopType("dropoff"); setNewRiderName(""); setNewRiderPhone(""); }}
+            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setNewStopType("dropoff"); setNewRiderFirstName(""); setNewRiderLastName(""); setNewRiderPhone(""); }}
             style={[styles.stopTypeChip, newStopType === "dropoff" && styles.stopTypeChipActive]}
           >
             <Feather name="log-out" size={14} color={newStopType === "dropoff" ? Colors.black : Colors.textMuted} />
             <Text style={[styles.stopTypeText, newStopType === "dropoff" && styles.stopTypeTextActive]}>Drop-off</Text>
           </Pressable>
           <Pressable
-            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setNewStopType("rest"); setNewRiderName(""); setNewRiderPhone(""); }}
+            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setNewStopType("rest"); setNewRiderFirstName(""); setNewRiderLastName(""); setNewRiderPhone(""); }}
             style={[styles.stopTypeChip, newStopType === "rest" && styles.stopTypeChipActive]}
           >
             <Feather name="coffee" size={14} color={newStopType === "rest" ? Colors.black : Colors.textMuted} />
@@ -434,26 +439,36 @@ export default function CreateTripTab() {
                   <Feather name="user" size={14} color={Colors.textMuted} />
                   <TextInput
                     style={styles.riderInput}
-                    placeholder="Rider name"
+                    placeholder="First name"
                     placeholderTextColor={Colors.textMuted}
-                    value={newRiderName}
-                    onChangeText={setNewRiderName}
+                    value={newRiderFirstName}
+                    onChangeText={setNewRiderFirstName}
                   />
                 </View>
               </View>
               <View style={[styles.riderField, { flex: 1 }]}>
                 <View style={styles.riderInputWrap}>
-                  <Feather name="phone" size={14} color={Colors.textMuted} />
+                  <Feather name="user" size={14} color={Colors.textMuted} />
                   <TextInput
                     style={styles.riderInput}
-                    placeholder="Phone number"
+                    placeholder="Last name"
                     placeholderTextColor={Colors.textMuted}
-                    value={newRiderPhone}
-                    onChangeText={setNewRiderPhone}
-                    keyboardType="phone-pad"
+                    value={newRiderLastName}
+                    onChangeText={setNewRiderLastName}
                   />
                 </View>
               </View>
+            </View>
+            <View style={styles.riderInputWrap}>
+              <Feather name="phone" size={14} color={Colors.textMuted} />
+              <TextInput
+                style={styles.riderInput}
+                placeholder="Phone number"
+                placeholderTextColor={Colors.textMuted}
+                value={newRiderPhone}
+                onChangeText={setNewRiderPhone}
+                keyboardType="phone-pad"
+              />
             </View>
           </View>
         )}
@@ -936,7 +951,7 @@ export default function CreateTripTab() {
                       <Text style={styles.reviewValue}>{sp.name}</Text>
                       <Text style={styles.reviewMeta}>
                         {getStopLabel(sp.type)}
-                        {sp.riderName ? ` \u00B7 ${sp.riderName}` : ""}
+                        {sp.riderFirstName ? ` \u00B7 ${sp.riderFirstName} ${sp.riderLastName}` : ""}
                         {sp.riderPhone ? ` \u00B7 ${sp.riderPhone}` : ""}
                       </Text>
                     </View>
@@ -1139,7 +1154,7 @@ const styles = StyleSheet.create({
   formField: { gap: 8 },
   fieldLabel: { fontSize: 11, fontFamily: "Outfit_600SemiBold", color: Colors.textMuted, letterSpacing: 1.2, marginLeft: 2 },
   inputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.surface, borderRadius: 12, paddingHorizontal: 16, height: 52, gap: 12 },
-  input: { flex: 1, fontSize: 15, fontFamily: "Outfit_400Regular", color: Colors.text },
+  input: { flex: 1, fontSize: 15, fontFamily: "Outfit_400Regular", color: Colors.text, outlineStyle: "none" as any },
   typeRow: { flexDirection: "row", gap: 12 },
   typeCard: { flex: 1, backgroundColor: Colors.surface, borderRadius: 14, padding: 20, alignItems: "center", gap: 10, borderWidth: 1.5, borderColor: "transparent" },
   typeCardActive: { borderColor: Colors.primary, backgroundColor: "rgba(255, 107, 53, 0.06)" },
@@ -1148,7 +1163,7 @@ const styles = StyleSheet.create({
   typeDesc: { fontSize: 12, fontFamily: "Outfit_400Regular", color: Colors.textMuted },
   hubSearchWrap: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.surface, borderRadius: 14, paddingHorizontal: 16, height: 56, gap: 12, borderWidth: 1, borderColor: Colors.border },
   hubSearchDot: { width: 12, height: 12, borderRadius: 6 },
-  hubSearchInput: { flex: 1, fontSize: 15, fontFamily: "Outfit_400Regular", color: Colors.text },
+  hubSearchInput: { flex: 1, fontSize: 15, fontFamily: "Outfit_400Regular", color: Colors.text, outlineStyle: "none" as any },
   pinOnMapCard: { backgroundColor: Colors.surface, borderRadius: 16, paddingVertical: 32, alignItems: "center", justifyContent: "center", gap: 10, borderWidth: 1, borderColor: Colors.border, borderStyle: "dashed" },
   pinOnMapText: { fontSize: 12, fontFamily: "Outfit_600SemiBold", color: Colors.textMuted, letterSpacing: 1.5 },
   recentHubsSection: { gap: 12 },
@@ -1182,10 +1197,10 @@ const styles = StyleSheet.create({
   riderFieldRow: { flexDirection: "row", gap: 10 },
   riderField: { gap: 4 },
   riderInputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.background, borderRadius: 10, paddingHorizontal: 12, height: 44, gap: 8, borderWidth: 1, borderColor: Colors.border },
-  riderInput: { flex: 1, fontSize: 14, fontFamily: "Outfit_400Regular", color: Colors.text },
+  riderInput: { flex: 1, fontSize: 14, fontFamily: "Outfit_400Regular", color: Colors.text, outlineStyle: "none" as any },
   addStopRow: { flexDirection: "row", gap: 10 },
   addStopInputWrap: { flex: 1, flexDirection: "row", alignItems: "center", backgroundColor: Colors.surface, borderRadius: 12, paddingHorizontal: 16, height: 50, gap: 10, borderWidth: 1, borderColor: Colors.border },
-  addStopInput: { flex: 1, fontSize: 15, fontFamily: "Outfit_400Regular", color: Colors.text },
+  addStopInput: { flex: 1, fontSize: 15, fontFamily: "Outfit_400Regular", color: Colors.text, outlineStyle: "none" as any },
   addStopBtn: { width: 50, height: 50, borderRadius: 12, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center" },
   addStopBtnDisabled: { opacity: 0.4 },
   emptyStopsCard: { flexDirection: "row", alignItems: "flex-start", gap: 10, backgroundColor: "rgba(255, 107, 53, 0.08)", borderRadius: 12, padding: 14 },

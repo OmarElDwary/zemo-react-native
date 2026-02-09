@@ -364,6 +364,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: "Outfit_400Regular",
     color: Colors.text,
+    outlineStyle: "none" as any,
   },
   formRow: {
     flexDirection: "row",

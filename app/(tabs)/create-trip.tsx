@@ -7,12 +7,14 @@ import {
   Platform,
   ScrollView,
   Share,
+  ActivityIndicator,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
+import { getApiUrl } from "@/lib/query-client";
 import Colors from "@/constants/colors";
 
 type TripType = "one-way" | "round-trip" | null;
@@ -33,6 +35,8 @@ interface StopPoint {
 interface DriverAssignment {
   id: string;
   driverPhone: string;
+  driverFirstName: string;
+  driverLastName: string;
   vehicleId: string;
   segmentFrom: string;
   segmentTo: string;
@@ -120,11 +124,29 @@ export default function CreateTripTab() {
     });
   };
 
-  const addDriver = () => {
+  const [driverLookupLoading, setDriverLookupLoading] = useState(false);
+
+  const addDriver = async () => {
     const phone = newDriverPhone.trim();
     if (!phone) return;
     if (driverAssignments.some((a) => a.driverPhone === phone)) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    setDriverLookupLoading(true);
+    let firstName = "";
+    let lastName = "";
+    try {
+      const baseUrl = getApiUrl();
+      const url = new URL(`/api/users/lookup-phone?phone=${encodeURIComponent(phone)}`, baseUrl);
+      const res = await fetch(url.toString());
+      if (res.ok) {
+        const data = await res.json();
+        firstName = data.firstName || "";
+        lastName = data.lastName || "";
+      }
+    } catch {}
+    setDriverLookupLoading(false);
+
     const id = Date.now().toString() + Math.random().toString(36).substr(2, 5);
     const defaultVehicle = selectedVehicles.length > 0 ? selectedVehicles[0] : "";
     setDriverAssignments((da) => [
@@ -132,6 +154,8 @@ export default function CreateTripTab() {
       {
         id,
         driverPhone: phone,
+        driverFirstName: firstName,
+        driverLastName: lastName,
         vehicleId: defaultVehicle,
         segmentFrom: allRoutePoints[0] || "",
         segmentTo: allRoutePoints[allRoutePoints.length - 1] || "",
@@ -586,11 +610,13 @@ export default function CreateTripTab() {
             </View>
             <Pressable
               onPress={addDriver}
-              disabled={!newDriverPhone.trim() || phoneExists}
-              accessibilityState={{ disabled: !newDriverPhone.trim() || phoneExists }}
-              style={[styles.addStopBtn, (!newDriverPhone.trim() || phoneExists) && styles.addStopBtnDisabled]}
+              disabled={!newDriverPhone.trim() || phoneExists || driverLookupLoading}
+              accessibilityState={{ disabled: !newDriverPhone.trim() || phoneExists || driverLookupLoading }}
+              style={[styles.addStopBtn, (!newDriverPhone.trim() || phoneExists || driverLookupLoading) && styles.addStopBtnDisabled]}
             >
-              <Feather name="plus" size={20} color={Colors.black} />
+              {driverLookupLoading
+                ? <ActivityIndicator size="small" color={Colors.black} />
+                : <Feather name="plus" size={20} color={Colors.black} />}
             </Pressable>
           </View>
           {phoneExists && (
@@ -617,7 +643,14 @@ export default function CreateTripTab() {
                       <Feather name="user" size={20} color={Colors.success} />
                     </View>
                     <View style={styles.selectInfo}>
-                      <Text style={styles.selectName}>{assignment.driverPhone}</Text>
+                      {assignment.driverFirstName ? (
+                        <>
+                          <Text style={styles.selectName}>{assignment.driverFirstName} {assignment.driverLastName}</Text>
+                          <Text style={styles.driverPhoneSub}>{assignment.driverPhone}</Text>
+                        </>
+                      ) : (
+                        <Text style={styles.selectName}>{assignment.driverPhone}</Text>
+                      )}
                       {assignedVehicle && !isExpanded && (
                         <Text style={styles.assignmentPreview}>
                           {assignedVehicle.name}
@@ -983,7 +1016,14 @@ export default function CreateTripTab() {
               const vehicle = SAVED_VEHICLES.find((v) => v.id === assignment.vehicleId);
               return (
                 <View key={assignment.id} style={styles.reviewDriverRow}>
-                  <Text style={styles.reviewValue}>{assignment.driverPhone}</Text>
+                  {assignment.driverFirstName ? (
+                    <>
+                      <Text style={styles.reviewValue}>{assignment.driverFirstName} {assignment.driverLastName}</Text>
+                      <Text style={styles.reviewMeta}>{assignment.driverPhone}</Text>
+                    </>
+                  ) : (
+                    <Text style={styles.reviewValue}>{assignment.driverPhone}</Text>
+                  )}
                   {vehicle && (
                     <Text style={styles.reviewMeta}>
                       {vehicle.name}
@@ -1218,6 +1258,7 @@ const styles = StyleSheet.create({
   addDriverSection: { gap: 10 },
   duplicatePhoneText: { fontSize: 12, fontFamily: "Outfit_400Regular", color: Colors.error, marginTop: 2 },
 
+  driverPhoneSub: { fontSize: 13, fontFamily: "Outfit_400Regular", color: Colors.textMuted, marginTop: 1 },
   assignmentPreview: { fontSize: 12, fontFamily: "Outfit_400Regular", color: Colors.primary, marginTop: 2 },
 
   assignmentPanel: { backgroundColor: Colors.surface, marginTop: -1, borderBottomLeftRadius: 14, borderBottomRightRadius: 14, paddingHorizontal: 16, paddingVertical: 14, gap: 16, borderWidth: 1.5, borderTopWidth: 0, borderColor: Colors.primary },

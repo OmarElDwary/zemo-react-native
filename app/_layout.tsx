@@ -27,6 +27,8 @@ function RootLayoutNav() {
       <Stack.Screen name="trip/[id]" />
       <Stack.Screen name="my-vehicle" />
       <Stack.Screen name="join-trip" />
+      <Stack.Screen name="join-trip-pickup" />
+      <Stack.Screen name="join-trip-dropoff" />
     </Stack>
   );
 }

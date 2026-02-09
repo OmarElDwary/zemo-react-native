@@ -34,17 +34,12 @@ interface TripInfo {
 export default function JoinTripScreen() {
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
+  const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
   const [joinCode, setJoinCode] = useState("");
   const [codeError, setCodeError] = useState("");
   const [tripInfo, setTripInfo] = useState<TripInfo | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const [pickup, setPickup] = useState("");
-  const [dropoff, setDropoff] = useState("");
-  const [submitted, setSubmitted] = useState(false);
-  const [submitError, setSubmitError] = useState("");
 
   const handleLookup = async () => {
     const code = joinCode.trim().toUpperCase();
@@ -79,101 +74,19 @@ export default function JoinTripScreen() {
     }
   };
 
-  const handleSubmitStops = async () => {
-    if (!pickup.trim()) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
-    if (!dropoff.trim()) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
+  const handleJoin = () => {
     if (!tripInfo) return;
-
-    setIsSubmitting(true);
-    setSubmitError("");
-    try {
-      await apiRequest("POST", `/api/trips/${tripInfo.id}/join-request`, {
-        requesterPhone: "01012345678",
-        requesterName: "John Doe",
-        pickup: pickup.trim(),
-        dropoff: dropoff.trim(),
-      });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setSubmitted(true);
-    } catch (err: any) {
-      const msg = err.message || "";
-      if (msg.includes("409")) {
-        setSubmitError("You already have a request for this trip.");
-      } else {
-        setSubmitError("Failed to submit. Try again.");
-      }
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    } finally {
-      setIsSubmitting(false);
-    }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    router.push({
+      pathname: "/join-trip-pickup",
+      params: {
+        tripId: tripInfo.id,
+        tripName: tripInfo.name,
+        pickupHub: tripInfo.pickupHub,
+        dropoffHub: tripInfo.dropoffHub,
+      },
+    });
   };
-
-  if (submitted) {
-    return (
-      <View style={styles.container}>
-        <StatusBar style="light" />
-        <View
-          style={[
-            styles.successScreen,
-            { paddingTop: (insets.top || webTopInset) + 40 },
-          ]}
-        >
-          <View style={styles.successIconWrap}>
-            <Feather name="clock" size={40} color={Colors.black} />
-          </View>
-          <Text style={styles.successTitle}>Request Sent</Text>
-          <Text style={styles.successSubtitle}>
-            Your join request has been sent to the trip organizer. You'll be
-            notified once they accept your request.
-          </Text>
-
-          <View style={styles.successInfoCard}>
-            <View style={styles.successInfoRow}>
-              <Feather name="navigation" size={16} color={Colors.primary} />
-              <Text style={styles.successInfoLabel}>Trip</Text>
-              <Text style={styles.successInfoValue}>{tripInfo?.name}</Text>
-            </View>
-            <View style={styles.successDivider} />
-            <View style={styles.successInfoRow}>
-              <Feather name="map-pin" size={16} color={Colors.success} />
-              <Text style={styles.successInfoLabel}>Pickup</Text>
-              <Text style={styles.successInfoValue}>{pickup}</Text>
-            </View>
-            <View style={styles.successDivider} />
-            <View style={styles.successInfoRow}>
-              <Feather name="map-pin" size={16} color={Colors.primary} />
-              <Text style={styles.successInfoLabel}>Drop-off</Text>
-              <Text style={styles.successInfoValue}>{dropoff}</Text>
-            </View>
-          </View>
-
-          <View style={styles.pendingBadge}>
-            <Feather name="clock" size={14} color={Colors.warning} />
-            <Text style={styles.pendingBadgeText}>Waiting for organizer approval</Text>
-          </View>
-
-          <Pressable
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.back();
-            }}
-            style={({ pressed }) => [
-              styles.doneBtn,
-              pressed && styles.doneBtnPressed,
-            ]}
-          >
-            <Text style={styles.doneBtnText}>Done</Text>
-          </Pressable>
-        </View>
-      </View>
-    );
-  }
 
   const scheduleText = tripInfo
     ? tripInfo.scheduleType === "now"
@@ -325,86 +238,35 @@ export default function JoinTripScreen() {
               </View>
             </View>
 
-            <View style={styles.stopsSection}>
-              <Text style={styles.stopsTitle}>Your Stops</Text>
-              <Text style={styles.stopsSubtitle}>
-                Enter where you'd like to be picked up and dropped off
-              </Text>
-
-              <View style={styles.stopField}>
-                <Text style={styles.stopFieldLabel}>PICKUP LOCATION</Text>
-                <View style={styles.stopInputWrap}>
-                  <View
-                    style={[
-                      styles.stopDot,
-                      { backgroundColor: Colors.success },
-                    ]}
-                  />
-                  <TextInput
-                    style={styles.stopInput}
-                    placeholder="Your pickup address"
-                    placeholderTextColor={Colors.textMuted}
-                    value={pickup}
-                    onChangeText={setPickup}
-                  />
-                  <Feather name="map-pin" size={16} color={Colors.textMuted} />
-                </View>
-              </View>
-
-              <View style={styles.stopField}>
-                <Text style={styles.stopFieldLabel}>DROP-OFF LOCATION</Text>
-                <View style={styles.stopInputWrap}>
-                  <View
-                    style={[
-                      styles.stopDot,
-                      { backgroundColor: Colors.primary },
-                    ]}
-                  />
-                  <TextInput
-                    style={styles.stopInput}
-                    placeholder="Your drop-off address"
-                    placeholderTextColor={Colors.textMuted}
-                    value={dropoff}
-                    onChangeText={setDropoff}
-                  />
-                  <Feather name="map-pin" size={16} color={Colors.textMuted} />
-                </View>
-              </View>
-
-              <View style={styles.phoneAutoRow}>
-                <Feather name="phone" size={14} color={Colors.textMuted} />
-                <Text style={styles.phoneAutoText}>
-                  Your phone number will be shared automatically from your
-                  account
-                </Text>
-              </View>
-            </View>
-
-            {submitError ? (
-              <Text style={styles.submitErrorText}>{submitError}</Text>
-            ) : null}
-
             <Pressable
-              onPress={handleSubmitStops}
-              disabled={!pickup.trim() || !dropoff.trim() || isSubmitting}
-              style={({ pressed }) => [
-                styles.submitBtn,
-                pressed && styles.submitBtnPressed,
-                (!pickup.trim() || !dropoff.trim()) && styles.submitBtnDisabled,
-              ]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setTripInfo(null);
+                setJoinCode("");
+              }}
+              style={styles.differentTripBtn}
             >
-              {isSubmitting ? (
-                <ActivityIndicator color={Colors.black} />
-              ) : (
-                <>
-                  <Text style={styles.submitBtnText}>Send Join Request</Text>
-                  <Feather name="arrow-right" size={18} color={Colors.black} />
-                </>
-              )}
+              <Feather name="search" size={16} color={Colors.textSecondary} />
+              <Text style={styles.differentTripText}>Search different trip</Text>
             </Pressable>
           </View>
         )}
       </ScrollView>
+
+      {tripInfo && (
+        <View style={[styles.bottomBar, { paddingBottom: (insets.bottom || webBottomInset) + 12 }]}>
+          <Pressable
+            onPress={handleJoin}
+            style={({ pressed }) => [
+              styles.joinBtn,
+              pressed && styles.joinBtnPressed,
+            ]}
+          >
+            <Feather name="log-in" size={18} color={Colors.black} />
+            <Text style={styles.joinBtnText}>Join This Trip</Text>
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
@@ -419,7 +281,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingBottom: 30,
+    paddingBottom: 100,
   },
   topBar: {
     flexDirection: "row",
@@ -509,7 +371,7 @@ const styles = StyleSheet.create({
     color: Colors.black,
   },
   tripFoundSection: {
-    gap: 24,
+    gap: 16,
   },
   tripCard: {
     backgroundColor: Colors.surface,
@@ -585,73 +447,30 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.border,
     marginLeft: 4,
   },
-  stopsSection: {
-    gap: 14,
-  },
-  stopsTitle: {
-    fontSize: 20,
-    fontFamily: "Outfit_700Bold",
-    color: Colors.text,
-  },
-  stopsSubtitle: {
-    fontSize: 14,
-    fontFamily: "Outfit_400Regular",
-    color: Colors.textMuted,
-    marginTop: -6,
-  },
-  stopField: {
-    gap: 6,
-  },
-  stopFieldLabel: {
-    fontSize: 11,
-    fontFamily: "Outfit_600SemiBold",
-    color: Colors.textMuted,
-    letterSpacing: 1.2,
-    marginLeft: 2,
-  },
-  stopInputWrap: {
+  differentTripBtn: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.surface,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    height: 52,
-    gap: 12,
-  },
-  stopDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  stopInput: {
-    flex: 1,
-    fontSize: 15,
-    fontFamily: "Outfit_400Regular",
-    color: Colors.text,
-    outlineStyle: "none" as any,
-  },
-  phoneAutoRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    justifyContent: "center",
     gap: 8,
-    backgroundColor: "rgba(255, 107, 53, 0.06)",
-    borderRadius: 10,
-    padding: 12,
+    paddingVertical: 12,
   },
-  phoneAutoText: {
-    flex: 1,
-    fontSize: 12,
-    fontFamily: "Outfit_400Regular",
-    color: Colors.textMuted,
-    lineHeight: 18,
-  },
-  submitErrorText: {
-    fontSize: 13,
+  differentTripText: {
+    fontSize: 14,
     fontFamily: "Outfit_500Medium",
-    color: Colors.error,
-    textAlign: "center",
+    color: Colors.textSecondary,
   },
-  submitBtn: {
+  bottomBar: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    backgroundColor: Colors.background,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
+  joinBtn: {
     backgroundColor: Colors.primary,
     borderRadius: 14,
     paddingVertical: 17,
@@ -660,102 +479,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  submitBtnPressed: {
+  joinBtnPressed: {
     opacity: 0.85,
     transform: [{ scale: 0.98 }],
   },
-  submitBtnDisabled: {
-    opacity: 0.4,
-  },
-  submitBtnText: {
-    fontSize: 17,
-    fontFamily: "Outfit_600SemiBold",
-    color: Colors.black,
-  },
-  successScreen: {
-    flex: 1,
-    alignItems: "center",
-    paddingHorizontal: 24,
-    gap: 12,
-  },
-  successIconWrap: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: Colors.warning,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 8,
-  },
-  successTitle: {
-    fontSize: 28,
-    fontFamily: "Outfit_700Bold",
-    color: Colors.text,
-  },
-  successSubtitle: {
-    fontSize: 15,
-    fontFamily: "Outfit_400Regular",
-    color: Colors.textMuted,
-    textAlign: "center",
-    lineHeight: 22,
-  },
-  successInfoCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 16,
-    padding: 20,
-    width: "100%",
-    marginTop: 16,
-    gap: 0,
-  },
-  successInfoRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 10,
-  },
-  successInfoLabel: {
-    fontSize: 13,
-    fontFamily: "Outfit_500Medium",
-    color: Colors.textMuted,
-    width: 60,
-  },
-  successInfoValue: {
-    flex: 1,
-    fontSize: 15,
-    fontFamily: "Outfit_500Medium",
-    color: Colors.text,
-  },
-  successDivider: {
-    height: 1,
-    backgroundColor: Colors.border,
-  },
-  pendingBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "rgba(255, 186, 8, 0.12)",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-    marginTop: 8,
-  },
-  pendingBadgeText: {
-    fontSize: 14,
-    fontFamily: "Outfit_500Medium",
-    color: Colors.warning,
-  },
-  doneBtn: {
-    backgroundColor: Colors.primary,
-    borderRadius: 14,
-    paddingVertical: 17,
-    paddingHorizontal: 60,
-    marginTop: 20,
-  },
-  doneBtnPressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.98 }],
-  },
-  doneBtnText: {
+  joinBtnText: {
     fontSize: 17,
     fontFamily: "Outfit_600SemiBold",
     color: Colors.black,

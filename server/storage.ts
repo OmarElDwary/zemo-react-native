@@ -1,12 +1,10 @@
 import { type User, type InsertUser } from "@shared/schema";
 import { randomUUID } from "crypto";
 
-// modify the interface with any CRUD methods
-// you might need
-
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByPhone(phone: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
 }
 
@@ -27,9 +25,17 @@ export class MemStorage implements IStorage {
     );
   }
 
+  async getUserByPhone(phone: string): Promise<User | undefined> {
+    const normalized = phone.replace(/\D/g, "");
+    return Array.from(this.users.values()).find((user) => {
+      if (!user.phone) return false;
+      return user.phone.replace(/\D/g, "") === normalized;
+    });
+  }
+
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = randomUUID();
-    const user: User = { ...insertUser, id };
+    const user: User = { ...insertUser, id, phone: insertUser.phone ?? null, firstName: insertUser.firstName ?? null, lastName: insertUser.lastName ?? null };
     this.users.set(id, user);
     return user;
   }

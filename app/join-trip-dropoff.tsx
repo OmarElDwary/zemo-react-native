@@ -118,7 +118,7 @@ export default function JoinTripDropoffScreen() {
           <Pressable
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.dismissAll();
+              router.navigate("/");
             }}
             style={({ pressed }) => [
               styles.doneBtn,

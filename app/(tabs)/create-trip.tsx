@@ -15,6 +15,7 @@ import { Feather, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
 import { getApiUrl, apiRequest } from "@/lib/query-client";
+import { router } from "expo-router";
 import Colors from "@/constants/colors";
 
 type TripType = "one-way" | "round-trip" | null;
@@ -1291,6 +1292,9 @@ export default function CreateTripTab() {
               </Pressable>
             </View>
           </View>
+          <Pressable onPress={() => { resetForm(); router.navigate("/"); }} style={({ pressed }) => [styles.doneHomeBtn, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}>
+            <Text style={styles.doneHomeBtnText}>Done</Text>
+          </Pressable>
           <Pressable onPress={resetForm} style={({ pressed }) => [styles.newTripBtn, pressed && styles.newTripBtnPressed]}>
             <Feather name="plus" size={18} color={Colors.primary} />
             <Text style={styles.newTripBtnText}>Create Another Trip</Text>
@@ -1566,7 +1570,9 @@ const styles = StyleSheet.create({
   successCodeActions: { flexDirection: "row", gap: 16, marginTop: 8 },
   successActionBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 10, paddingHorizontal: 16, backgroundColor: Colors.background, borderRadius: 12 },
   successActionText: { fontSize: 14, fontFamily: "Outfit_500Medium", color: Colors.primary },
-  newTripBtn: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 14, paddingHorizontal: 24, borderRadius: 14, borderWidth: 1.5, borderColor: Colors.primary, marginTop: 20 },
+  doneHomeBtn: { backgroundColor: Colors.primary, borderRadius: 14, paddingVertical: 17, paddingHorizontal: 60, marginTop: 24, alignItems: "center" },
+  doneHomeBtnText: { fontSize: 17, fontFamily: "Outfit_600SemiBold", color: Colors.black },
+  newTripBtn: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 14, paddingHorizontal: 24, borderRadius: 14, borderWidth: 1.5, borderColor: Colors.primary, marginTop: 12 },
   newTripBtnPressed: { opacity: 0.8 },
   newTripBtnText: { fontSize: 15, fontFamily: "Outfit_600SemiBold", color: Colors.primary },
 });

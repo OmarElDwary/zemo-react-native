@@ -114,6 +114,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(updated);
   });
 
+  app.post("/api/trips/:id/kick-rider", async (req, res) => {
+    const { joinRequestId } = req.body;
+    if (!joinRequestId) {
+      return res.status(400).json({ error: "joinRequestId is required" });
+    }
+    const updated = await storage.updateJoinRequestStatus(joinRequestId, "rejected");
+    if (!updated) {
+      return res.status(404).json({ error: "Join request not found" });
+    }
+    res.json({ success: true });
+  });
+
+  app.post("/api/trips/:id/kick-driver", async (req, res) => {
+    const { assignmentId } = req.body;
+    if (!assignmentId) {
+      return res.status(400).json({ error: "assignmentId is required" });
+    }
+    const trip = await storage.removeDriverAssignment(req.params.id, assignmentId);
+    if (!trip) {
+      return res.status(404).json({ error: "Trip or assignment not found" });
+    }
+    res.json({ success: true });
+  });
+
+  app.post("/api/trips/:id/update-driver", async (req, res) => {
+    const { assignmentId, driverFirstName, driverLastName, driverPhone, vehicleId, segmentFrom, segmentTo } = req.body;
+    if (!assignmentId) {
+      return res.status(400).json({ error: "assignmentId is required" });
+    }
+    const updates: any = {};
+    if (driverFirstName !== undefined) updates.driverFirstName = driverFirstName;
+    if (driverLastName !== undefined) updates.driverLastName = driverLastName;
+    if (driverPhone !== undefined) updates.driverPhone = driverPhone;
+    if (vehicleId !== undefined) updates.vehicleId = vehicleId;
+    if (segmentFrom !== undefined) updates.segmentFrom = segmentFrom;
+    if (segmentTo !== undefined) updates.segmentTo = segmentTo;
+    const trip = await storage.updateDriverAssignment(req.params.id, assignmentId, updates);
+    if (!trip) {
+      return res.status(404).json({ error: "Trip or assignment not found" });
+    }
+    res.json({ success: true });
+  });
+
   app.get("/api/trips/:id", async (req, res) => {
     const trip = await storage.getTrip(req.params.id);
     if (!trip) {

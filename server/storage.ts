@@ -74,6 +74,9 @@ export interface IStorage {
   getTripsByOrganizer(phone: string): Promise<Trip[]>;
 
   getAllTrips(): Promise<Trip[]>;
+  updateTrip(id: string, updates: Partial<Trip>): Promise<Trip | undefined>;
+  removeDriverAssignment(tripId: string, assignmentId: string): Promise<Trip | undefined>;
+  updateDriverAssignment(tripId: string, assignmentId: string, updates: Partial<Trip["driverAssignments"][0]>): Promise<Trip | undefined>;
   createJoinRequest(req: Omit<JoinRequest, "id" | "createdAt" | "status">): Promise<JoinRequest>;
   getJoinRequestsForTrip(tripId: string): Promise<JoinRequest[]>;
   getJoinRequestsByPhone(phone: string): Promise<JoinRequest[]>;
@@ -330,6 +333,32 @@ export class MemStorage implements IStorage {
 
   async getAllTrips(): Promise<Trip[]> {
     return Array.from(this.trips.values());
+  }
+
+  async updateTrip(id: string, updates: Partial<Trip>): Promise<Trip | undefined> {
+    const trip = this.trips.get(id);
+    if (!trip) return undefined;
+    const updated = { ...trip, ...updates, id: trip.id };
+    this.trips.set(id, updated);
+    return updated;
+  }
+
+  async removeDriverAssignment(tripId: string, assignmentId: string): Promise<Trip | undefined> {
+    const trip = this.trips.get(tripId);
+    if (!trip) return undefined;
+    trip.driverAssignments = trip.driverAssignments.filter((da) => da.id !== assignmentId);
+    this.trips.set(tripId, trip);
+    return trip;
+  }
+
+  async updateDriverAssignment(tripId: string, assignmentId: string, updates: Partial<Trip["driverAssignments"][0]>): Promise<Trip | undefined> {
+    const trip = this.trips.get(tripId);
+    if (!trip) return undefined;
+    const idx = trip.driverAssignments.findIndex((da) => da.id === assignmentId);
+    if (idx === -1) return undefined;
+    trip.driverAssignments[idx] = { ...trip.driverAssignments[idx], ...updates };
+    this.trips.set(tripId, trip);
+    return trip;
   }
 
   async createJoinRequest(reqData: Omit<JoinRequest, "id" | "createdAt" | "status">): Promise<JoinRequest> {

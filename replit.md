@@ -15,7 +15,17 @@ Zemo is a cross-platform transportation coordination app built with Expo (React 
 8. **Join Code** - Generated trip code with copy/share options
 9. **Review** - Summary of all selections including route with stops, driver assignments
 
+### Join Trip Flow
+1. User enters join code on join-trip screen
+2. App looks up trip via `GET /api/trips/lookup?code=X`
+3. User enters their pickup/dropoff locations
+4. App submits join request via `POST /api/trips/:id/join-request`
+5. Organizer sees pending requests on trip detail page
+6. Organizer can accept/reject via `POST /api/join-requests/:id/accept` or `/reject`
+
 ### Key Data Structures
+- **Trip**: `{ id, name, type, pickupHub, dropoffHub, stopPoints, vehicles, driverAssignments, scheduleType, scheduleDate, scheduleTime, endTime, returnTime, returnEndTime, joinCode, organizerPhone, organizerName, createdAt }`
+- **JoinRequest**: `{ id, tripId, requesterPhone, requesterName, pickup, dropoff, status: "pending" | "accepted" | "rejected", createdAt }`
 - **StopPoint**: `{ id, name, type: "pickup" | "dropoff" | "rest", riderFirstName, riderLastName, riderPhone, order }`
 - **DriverAssignment**: `{ id, driverPhone, vehicleId, segmentFrom, segmentTo }`
 - Route segments derived from: pickupHub + stopPoints + dropoffHub

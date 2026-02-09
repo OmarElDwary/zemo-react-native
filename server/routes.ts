@@ -129,6 +129,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!phone) {
       return res.status(400).json({ error: "Phone is required" });
     }
+    const normalizedPhone = phone.replace(/\D/g, "");
 
     const organized = await storage.getTripsByOrganizer(phone);
 
@@ -144,9 +145,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     }
 
+    const allTrips = await storage.getAllTrips();
+    const driverTrips: any[] = [];
+    for (const trip of allTrips) {
+      const isDriver = trip.driverAssignments.some(
+        (da) => da.driverPhone.replace(/\D/g, "") === normalizedPhone
+      );
+      if (isDriver && !organized.find((o) => o.id === trip.id) && !joinedTrips.find((j) => j.id === trip.id)) {
+        driverTrips.push({ ...trip, role: "driver" });
+      }
+    }
+
     const result = [
       ...organized.map((t) => ({ ...t, role: "organizer" })),
       ...joinedTrips,
+      ...driverTrips,
     ];
 
     res.json(result);

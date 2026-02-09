@@ -39,6 +39,7 @@ export interface Trip {
   joinCode: string;
   organizerPhone: string;
   organizerName: string;
+  status: "active" | "completed";
   createdAt: string;
 }
 
@@ -64,6 +65,7 @@ export interface IStorage {
   getTrip(id: string): Promise<Trip | undefined>;
   getTripsByOrganizer(phone: string): Promise<Trip[]>;
 
+  getAllTrips(): Promise<Trip[]>;
   createJoinRequest(req: Omit<JoinRequest, "id" | "createdAt" | "status">): Promise<JoinRequest>;
   getJoinRequestsForTrip(tripId: string): Promise<JoinRequest[]>;
   getJoinRequestsByPhone(phone: string): Promise<JoinRequest[]>;
@@ -112,6 +114,7 @@ export class MemStorage implements IStorage {
     const trip: Trip = {
       ...tripData,
       id,
+      status: tripData.status || "active",
       createdAt: new Date().toISOString(),
     };
     this.trips.set(id, trip);
@@ -134,6 +137,10 @@ export class MemStorage implements IStorage {
     return Array.from(this.trips.values()).filter((trip) => {
       return trip.organizerPhone.replace(/\D/g, "") === normalized;
     });
+  }
+
+  async getAllTrips(): Promise<Trip[]> {
+    return Array.from(this.trips.values());
   }
 
   async createJoinRequest(reqData: Omit<JoinRequest, "id" | "createdAt" | "status">): Promise<JoinRequest> {

@@ -90,6 +90,7 @@ export default function CreateTripTab() {
   const [scheduleTime, setScheduleTime] = useState("");
   const [endTime, setEndTime] = useState("");
   const [recurringFreq, setRecurringFreq] = useState<RecurringFreq>("daily");
+  const [skipDays, setSkipDays] = useState<string[]>([]);
   const [recurringExceptions, setRecurringExceptions] = useState<string[]>([]);
   const [newException, setNewException] = useState("");
 
@@ -256,6 +257,7 @@ export default function CreateTripTab() {
     setScheduleDate("");
     setScheduleTime("");
     setEndTime("");
+    setSkipDays([]);
     setRecurringExceptions([]);
     setNewException("");
     setTripCreated(false);
@@ -945,7 +947,7 @@ export default function CreateTripTab() {
           <Text style={styles.fieldLabel}>FREQUENCY</Text>
           <View style={styles.freqRow}>
             {(["daily", "weekly", "monthly"] as RecurringFreq[]).map((f) => (
-              <Pressable key={f} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setRecurringFreq(f); setRecurringExceptions([]); setNewException(""); }} style={[styles.freqChip, recurringFreq === f && styles.freqChipActive]}>
+              <Pressable key={f} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setRecurringFreq(f); setSkipDays([]); setRecurringExceptions([]); setNewException(""); }} style={[styles.freqChip, recurringFreq === f && styles.freqChipActive]}>
                 <Text style={[styles.freqText, recurringFreq === f && styles.freqTextActive]}>{f.charAt(0).toUpperCase() + f.slice(1)}</Text>
               </Pressable>
             ))}
@@ -968,47 +970,77 @@ export default function CreateTripTab() {
             </View>
           </View>
 
-          <View style={styles.exceptionsSection}>
-            <View style={styles.optionalLabelRow}>
-              <Text style={styles.fieldLabel}>{getExceptionLabel()}</Text>
-              <Text style={styles.optionalTag}>Optional</Text>
-            </View>
-            <Text style={styles.exceptionHint}>{getExceptionHint()}</Text>
-            <View style={styles.addStopRow}>
-              <View style={styles.addStopInputWrap}>
-                <Feather name="calendar" size={16} color={Colors.textMuted} />
-                <TextInput
-                  style={styles.addStopInput}
-                  placeholder={getExceptionPlaceholder()}
-                  placeholderTextColor={Colors.textMuted}
-                  value={newException}
-                  onChangeText={setNewException}
-                  keyboardType="number-pad"
-                  onSubmitEditing={addException}
-                />
-              </View>
-              <Pressable
-                onPress={addException}
-                disabled={!newException.trim()}
-                style={[styles.addStopBtn, !newException.trim() && styles.addStopBtnDisabled]}
-              >
-                <Feather name="plus" size={20} color={Colors.black} />
-              </Pressable>
-            </View>
-            {recurringExceptions.length > 0 && (
-              <View style={styles.exceptionChips}>
-                {recurringExceptions.map((ex) => (
-                  <View key={ex} style={styles.exceptionChip}>
-                    <Feather name="x-circle" size={14} color={Colors.error} />
-                    <Text style={styles.exceptionChipText}>{ex}</Text>
-                    <Pressable onPress={() => removeException(ex)} hitSlop={8}>
-                      <Feather name="x" size={14} color={Colors.textMuted} />
+          {recurringFreq === "daily" && (
+            <View style={styles.exceptionsSection}>
+              <Text style={styles.fieldLabel}>SELECT DAYS</Text>
+              <View style={styles.dayPickerRow}>
+                {([ { key: "Sun", label: "S" }, { key: "Mon", label: "M" }, { key: "Tue", label: "T" }, { key: "Wed", label: "W" }, { key: "Thu", label: "T" }, { key: "Fri", label: "F" }, { key: "Sat", label: "S" } ] as const).map((d) => {
+                  const active = !skipDays.includes(d.key);
+                  return (
+                    <Pressable
+                      key={d.key}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        setSkipDays((prev) => prev.includes(d.key) ? prev.filter((x) => x !== d.key) : [...prev, d.key]);
+                      }}
+                      style={[styles.dayCircle, active && styles.dayCircleActive]}
+                    >
+                      <Text style={[styles.dayCircleText, active && styles.dayCircleTextActive]}>{d.label}</Text>
                     </Pressable>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
-            )}
-          </View>
+              {skipDays.length > 0 && (
+                <Text style={styles.skipDaysHint}>
+                  Skipping: {skipDays.join(", ")}
+                </Text>
+              )}
+            </View>
+          )}
+
+          {recurringFreq !== "daily" && (
+            <View style={styles.exceptionsSection}>
+              <View style={styles.optionalLabelRow}>
+                <Text style={styles.fieldLabel}>{getExceptionLabel()}</Text>
+                <Text style={styles.optionalTag}>Optional</Text>
+              </View>
+              <Text style={styles.exceptionHint}>{getExceptionHint()}</Text>
+              <View style={styles.addStopRow}>
+                <View style={styles.addStopInputWrap}>
+                  <Feather name="calendar" size={16} color={Colors.textMuted} />
+                  <TextInput
+                    style={styles.addStopInput}
+                    placeholder={getExceptionPlaceholder()}
+                    placeholderTextColor={Colors.textMuted}
+                    value={newException}
+                    onChangeText={setNewException}
+                    keyboardType="number-pad"
+                    onSubmitEditing={addException}
+                  />
+                </View>
+                <Pressable
+                  onPress={addException}
+                  disabled={!newException.trim()}
+                  style={[styles.addStopBtn, !newException.trim() && styles.addStopBtnDisabled]}
+                >
+                  <Feather name="plus" size={20} color={Colors.black} />
+                </Pressable>
+              </View>
+              {recurringExceptions.length > 0 && (
+                <View style={styles.exceptionChips}>
+                  {recurringExceptions.map((ex) => (
+                    <View key={ex} style={styles.exceptionChip}>
+                      <Feather name="x-circle" size={14} color={Colors.error} />
+                      <Text style={styles.exceptionChipText}>{ex}</Text>
+                      <Pressable onPress={() => removeException(ex)} hitSlop={8}>
+                        <Feather name="x" size={14} color={Colors.textMuted} />
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </View>
+          )}
         </View>
       )}
     </View>
@@ -1169,7 +1201,12 @@ export default function CreateTripTab() {
             {endTime ? (
               <Text style={styles.reviewMeta}>Ends at {endTime}</Text>
             ) : null}
-            {scheduleType === "recurring" && recurringExceptions.length > 0 && (
+            {scheduleType === "recurring" && recurringFreq === "daily" && skipDays.length > 0 && (
+              <Text style={styles.reviewMeta}>
+                Skips: {skipDays.join(", ")}
+              </Text>
+            )}
+            {scheduleType === "recurring" && recurringFreq !== "daily" && recurringExceptions.length > 0 && (
               <Text style={styles.reviewMeta}>
                 Skips: {recurringExceptions.join(", ")}
               </Text>
@@ -1423,6 +1460,12 @@ const styles = StyleSheet.create({
   dateTimeSection: { gap: 14, marginTop: 8 },
   recurringSection: { marginTop: 8, gap: 8 },
   exceptionsSection: { marginTop: 16, gap: 8 },
+  dayPickerRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 4 },
+  dayCircle: { width: 42, height: 42, borderRadius: 21, borderWidth: 1.5, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },
+  dayCircleActive: { borderColor: Colors.primary, backgroundColor: "rgba(255, 107, 53, 0.12)" },
+  dayCircleText: { fontSize: 14, fontFamily: "Outfit_600SemiBold", color: Colors.textMuted },
+  dayCircleTextActive: { color: Colors.primary },
+  skipDaysHint: { fontSize: 12, fontFamily: "Outfit_400Regular", color: Colors.textMuted, marginTop: 4 },
   exceptionHint: { fontSize: 12, fontFamily: "Outfit_400Regular", color: Colors.textMuted, marginBottom: 4 },
   exceptionChips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
   exceptionChip: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "rgba(239, 68, 68, 0.08)", borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: "rgba(239, 68, 68, 0.2)" },

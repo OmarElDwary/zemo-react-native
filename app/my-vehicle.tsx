@@ -6,7 +6,7 @@ import {
   Pressable,
   Platform,
   ScrollView,
-  Alert,
+  Modal,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
@@ -76,6 +76,7 @@ export default function MyVehicleScreen() {
   const [plateNumbers, setPlateNumbers] = useState("");
   const [seats, setSeats] = useState("");
   const [vehicleType, setVehicleType] = useState<VehicleType>("Car");
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   const resetForm = () => {
     setVehicleName("");
@@ -142,23 +143,14 @@ export default function MyVehicleScreen() {
 
   const deleteVehicle = (id: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    if (Platform.OS === "web") {
-      if (confirm("Remove this vehicle?")) {
-        setVehicles((prev) => prev.filter((v) => v.id !== id));
-        if (editingId === id) closeForm();
-      }
-    } else {
-      Alert.alert("Remove Vehicle", "Are you sure you want to remove this vehicle?", [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Remove",
-          style: "destructive",
-          onPress: () => {
-            setVehicles((prev) => prev.filter((v) => v.id !== id));
-            if (editingId === id) closeForm();
-          },
-        },
-      ]);
+    setDeleteConfirmId(id);
+  };
+
+  const confirmDelete = () => {
+    if (deleteConfirmId) {
+      setVehicles((prev) => prev.filter((v) => v.id !== deleteConfirmId));
+      if (editingId === deleteConfirmId) closeForm();
+      setDeleteConfirmId(null);
     }
   };
 
@@ -399,6 +391,39 @@ export default function MyVehicleScreen() {
 
         <View style={{ height: 30 }} />
       </ScrollView>
+
+      <Modal
+        visible={deleteConfirmId !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleteConfirmId(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalBox}>
+            <View style={styles.modalIconWrap}>
+              <Feather name="trash-2" size={28} color={Colors.error} />
+            </View>
+            <Text style={styles.modalTitle}>Delete Vehicle</Text>
+            <Text style={styles.modalMessage}>
+              Are you sure you want to delete this vehicle?
+            </Text>
+            <View style={styles.modalButtons}>
+              <Pressable
+                style={styles.modalCancelBtn}
+                onPress={() => setDeleteConfirmId(null)}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={styles.modalDeleteBtn}
+                onPress={confirmDelete}
+              >
+                <Text style={styles.modalDeleteText}>Delete</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -696,5 +721,74 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_400Regular",
     color: Colors.textSecondary,
     lineHeight: 20,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 40,
+  },
+  modalBox: {
+    backgroundColor: Colors.surface,
+    borderRadius: 20,
+    padding: 28,
+    alignItems: "center",
+    width: "100%",
+    maxWidth: 320,
+  },
+  modalIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "rgba(239, 68, 68, 0.12)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontFamily: "Outfit_600SemiBold",
+    color: Colors.text,
+    marginBottom: 8,
+  },
+  modalMessage: {
+    fontSize: 14,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textSecondary,
+    textAlign: "center",
+    lineHeight: 20,
+    marginBottom: 24,
+  },
+  modalButtons: {
+    flexDirection: "row",
+    gap: 12,
+    width: "100%",
+  },
+  modalCancelBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: Colors.inputBg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalCancelText: {
+    fontSize: 15,
+    fontFamily: "Outfit_500Medium",
+    color: Colors.text,
+  },
+  modalDeleteBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: Colors.error,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalDeleteText: {
+    fontSize: 15,
+    fontFamily: "Outfit_600SemiBold",
+    color: "#fff",
   },
 });

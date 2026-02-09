@@ -18,7 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
 import Colors from "@/constants/colors";
 
-type Filter = "all" | "organized" | "joined";
+type Filter = "all" | "organized" | "joined" | "driver" | "history";
 
 interface TripItem {
   id: string;
@@ -35,6 +35,7 @@ interface TripItem {
   joinCode: string;
   organizerName: string;
   role: string;
+  status: string;
   createdAt: string;
 }
 
@@ -48,12 +49,22 @@ export default function TripsTab() {
     staleTime: 10000,
   });
 
-  const filtered =
-    filter === "all"
-      ? trips
-      : filter === "organized"
-        ? trips.filter((t) => t.role === "organizer")
-        : trips.filter((t) => t.role === "passenger");
+  const filtered = (() => {
+    switch (filter) {
+      case "all":
+        return trips.filter((t) => t.status !== "completed");
+      case "organized":
+        return trips.filter((t) => t.role === "organizer" && t.status !== "completed");
+      case "joined":
+        return trips.filter((t) => t.role === "passenger" && t.status !== "completed");
+      case "driver":
+        return trips.filter((t) => t.role === "driver" && t.status !== "completed");
+      case "history":
+        return trips.filter((t) => t.status === "completed");
+      default:
+        return trips;
+    }
+  })();
 
   const scheduleText = (trip: TripItem) => {
     if (trip.scheduleType === "now") return "Starting now";
@@ -73,8 +84,24 @@ export default function TripsTab() {
 
   const roleColor = (role: string) => {
     if (role === "organizer") return Colors.primary;
+    if (role === "driver") return Colors.warning;
     if (role === "passenger") return Colors.success;
-    return Colors.warning;
+    return Colors.textMuted;
+  };
+
+  const filterLabels: Record<Filter, string> = {
+    all: "All",
+    organized: "Organized",
+    joined: "Joined",
+    driver: "Driver",
+    history: "History",
+  };
+
+  const statusDotColor = (trip: TripItem) => {
+    if (trip.status === "completed") return Colors.textMuted;
+    if (trip.scheduleType === "now") return Colors.success;
+    if (trip.scheduleType === "draft") return Colors.textMuted;
+    return Colors.primary;
   };
 
   return (
@@ -103,14 +130,17 @@ export default function TripsTab() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filters}
         >
-          {(["all", "organized", "joined"] as Filter[]).map((f) => (
+          {(["all", "organized", "joined", "driver", "history"] as Filter[]).map((f) => (
             <Pressable
               key={f}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 setFilter(f);
               }}
-              style={[styles.filterChip, filter === f && styles.filterActive]}
+              style={[
+                styles.filterChip,
+                filter === f && (f === "history" ? styles.filterActiveHistory : styles.filterActive),
+              ]}
             >
               <Text
                 style={[
@@ -118,7 +148,7 @@ export default function TripsTab() {
                   filter === f && styles.filterTextActive,
                 ]}
               >
-                {f.charAt(0).toUpperCase() + f.slice(1)}
+                {filterLabels[f]}
               </Text>
             </Pressable>
           ))}
@@ -130,10 +160,20 @@ export default function TripsTab() {
           </View>
         ) : filtered.length === 0 ? (
           <View style={styles.emptyWrap}>
-            <Feather name="navigation" size={32} color={Colors.textMuted} />
-            <Text style={styles.emptyTitle}>No trips yet</Text>
+            <Feather
+              name={filter === "history" ? "clock" : "navigation"}
+              size={32}
+              color={Colors.textMuted}
+            />
+            <Text style={styles.emptyTitle}>
+              {filter === "history" ? "No past trips" : "No trips yet"}
+            </Text>
             <Text style={styles.emptySubtitle}>
-              Create a trip or join one using a trip code
+              {filter === "history"
+                ? "Completed trips will appear here"
+                : filter === "driver"
+                  ? "Trips where you are assigned as a driver will show here"
+                  : "Create a trip or join one using a trip code"}
             </Text>
           </View>
         ) : (
@@ -147,6 +187,7 @@ export default function TripsTab() {
                 }}
                 style={({ pressed }) => [
                   styles.tripCard,
+                  trip.status === "completed" && styles.tripCardCompleted,
                   pressed && styles.tripCardPressed,
                 ]}
               >
@@ -155,24 +196,25 @@ export default function TripsTab() {
                     <View
                       style={[
                         styles.statusDot,
-                        {
-                          backgroundColor:
-                            trip.scheduleType === "now"
-                              ? Colors.success
-                              : trip.scheduleType === "draft"
-                                ? Colors.textMuted
-                                : Colors.primary,
-                        },
+                        { backgroundColor: statusDotColor(trip) },
                       ]}
                     />
-                    <Text style={styles.cardTitle} numberOfLines={1}>
+                    <Text style={[styles.cardTitle, trip.status === "completed" && styles.cardTitleCompleted]} numberOfLines={1}>
                       {trip.name}
                     </Text>
                   </View>
-                  <View style={[styles.roleBadge, { backgroundColor: `${roleColor(trip.role)}15` }]}>
-                    <Text style={[styles.roleText, { color: roleColor(trip.role) }]}>
-                      {roleLabel(trip.role)}
-                    </Text>
+                  <View style={styles.badgeRow}>
+                    {trip.status === "completed" && (
+                      <View style={styles.completedBadge}>
+                        <Feather name="check-circle" size={10} color={Colors.textMuted} />
+                        <Text style={styles.completedBadgeText}>Completed</Text>
+                      </View>
+                    )}
+                    <View style={[styles.roleBadge, { backgroundColor: `${roleColor(trip.role)}15` }]}>
+                      <Text style={[styles.roleText, { color: roleColor(trip.role) }]}>
+                        {roleLabel(trip.role)}
+                      </Text>
+                    </View>
                   </View>
                 </View>
 
@@ -254,6 +296,9 @@ const styles = StyleSheet.create({
   filterActive: {
     backgroundColor: Colors.primary,
   },
+  filterActiveHistory: {
+    backgroundColor: "#555",
+  },
   filterText: {
     fontSize: 14,
     fontFamily: "Outfit_500Medium",
@@ -292,6 +337,9 @@ const styles = StyleSheet.create({
     padding: 18,
     gap: 10,
   },
+  tripCardCompleted: {
+    opacity: 0.7,
+  },
   tripCardPressed: {
     opacity: 0.85,
     transform: [{ scale: 0.98 }],
@@ -317,6 +365,28 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_600SemiBold",
     color: Colors.text,
     flex: 1,
+  },
+  cardTitleCompleted: {
+    color: Colors.textSecondary,
+  },
+  badgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  completedBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    backgroundColor: `${Colors.textMuted}15`,
+  },
+  completedBadgeText: {
+    fontSize: 10,
+    fontFamily: "Outfit_500Medium",
+    color: Colors.textMuted,
   },
   roleBadge: {
     paddingHorizontal: 10,

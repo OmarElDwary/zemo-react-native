@@ -1,12 +1,19 @@
 import { type User, type InsertUser } from "@shared/schema";
 import { randomUUID } from "crypto";
 
+export interface Coords {
+  lat: number;
+  lng: number;
+}
+
 export interface Trip {
   id: string;
   name: string;
   type: "one-way" | "round-trip";
   pickupHub: string;
+  pickupHubCoords?: Coords;
   dropoffHub: string;
+  dropoffHubCoords?: Coords;
   stopPoints: Array<{
     id: string;
     name: string;
@@ -15,6 +22,7 @@ export interface Trip {
     riderLastName: string;
     riderPhone: string;
     order: number;
+    coords?: Coords;
   }>;
   vehicles: Array<{
     id: string;
@@ -93,9 +101,11 @@ export class MemStorage implements IStorage {
       name: "Weekend Beach Trip",
       type: "round-trip",
       pickupHub: "Downtown Station",
+      pickupHubCoords: { lat: 30.0444, lng: 31.2357 },
       dropoffHub: "Sunset Beach Resort",
+      dropoffHubCoords: { lat: 31.2001, lng: 29.9187 },
       stopPoints: [
-        { id: "sp1", name: "Mall Entrance", type: "pickup", riderFirstName: "Sara", riderLastName: "Ali", riderPhone: "01198765432", order: 1 },
+        { id: "sp1", name: "Mall Entrance", type: "pickup", riderFirstName: "Sara", riderLastName: "Ali", riderPhone: "01198765432", order: 1, coords: { lat: 30.1005, lng: 31.3290 } },
       ],
       vehicles: [{ id: "v1", name: "Toyota HiAce", seats: 12 }],
       driverAssignments: [{ id: "da1", driverPhone: "01155556666", driverFirstName: "Ahmed", driverLastName: "Hassan", vehicleId: "v1", segmentFrom: "Downtown Station", segmentTo: "Sunset Beach Resort" }],
@@ -117,7 +127,9 @@ export class MemStorage implements IStorage {
       name: "Office Commute",
       type: "one-way",
       pickupHub: "City Center Mall",
+      pickupHubCoords: { lat: 30.0626, lng: 31.2497 },
       dropoffHub: "Tech Park Campus",
+      dropoffHubCoords: { lat: 30.0131, lng: 31.2089 },
       stopPoints: [],
       vehicles: [{ id: "v2", name: "Mercedes Sprinter", seats: 15 }],
       driverAssignments: [{ id: "da2", driverPhone: "01177778888", driverFirstName: "Omar", driverLastName: "Khalil", vehicleId: "v2", segmentFrom: "City Center Mall", segmentTo: "Tech Park Campus" }],
@@ -139,9 +151,11 @@ export class MemStorage implements IStorage {
       name: "Airport Shuttle",
       type: "one-way",
       pickupHub: "Hotel Grand Plaza",
+      pickupHubCoords: { lat: 30.0480, lng: 31.2337 },
       dropoffHub: "International Airport",
+      dropoffHubCoords: { lat: 30.1219, lng: 31.4056 },
       stopPoints: [
-        { id: "sp2", name: "Convention Center", type: "pickup", riderFirstName: "Layla", riderLastName: "Nour", riderPhone: "01133334444", order: 1 },
+        { id: "sp2", name: "Convention Center", type: "pickup", riderFirstName: "Layla", riderLastName: "Nour", riderPhone: "01133334444", order: 1, coords: { lat: 30.0735, lng: 31.3075 } },
       ],
       vehicles: [{ id: "v3", name: "Ford Transit", seats: 8 }],
       driverAssignments: [{ id: "da3", driverPhone: userPhone, driverFirstName: "John", driverLastName: "Doe", vehicleId: "v3", segmentFrom: "Hotel Grand Plaza", segmentTo: "International Airport" }],
@@ -163,7 +177,9 @@ export class MemStorage implements IStorage {
       name: "Company Retreat",
       type: "round-trip",
       pickupHub: "Main Office",
+      pickupHubCoords: { lat: 30.0500, lng: 31.2400 },
       dropoffHub: "Mountain Lodge",
+      dropoffHubCoords: { lat: 30.3800, lng: 30.9300 },
       stopPoints: [],
       vehicles: [{ id: "v4", name: "Bus A", seats: 30 }],
       driverAssignments: [{ id: "da4", driverPhone: "01144445555", driverFirstName: "Tarek", driverLastName: "Saeed", vehicleId: "v4", segmentFrom: "Main Office", segmentTo: "Mountain Lodge" }],
@@ -185,7 +201,9 @@ export class MemStorage implements IStorage {
       name: "Stadium Game Day",
       type: "one-way",
       pickupHub: "University Gate",
+      pickupHubCoords: { lat: 30.0274, lng: 31.2087 },
       dropoffHub: "National Stadium",
+      dropoffHubCoords: { lat: 30.0690, lng: 31.3130 },
       stopPoints: [],
       vehicles: [{ id: "v5", name: "Minibus", seats: 20 }],
       driverAssignments: [{ id: "da5", driverPhone: "01166667777", driverFirstName: "Youssef", driverLastName: "Fawzy", vehicleId: "v5", segmentFrom: "University Gate", segmentTo: "National Stadium" }],
@@ -207,9 +225,11 @@ export class MemStorage implements IStorage {
       name: "Wedding Transport",
       type: "one-way",
       pickupHub: "Bride's House",
+      pickupHubCoords: { lat: 30.0561, lng: 31.2394 },
       dropoffHub: "Grand Ballroom",
+      dropoffHubCoords: { lat: 30.0710, lng: 31.3466 },
       stopPoints: [
-        { id: "sp3", name: "Groom's House", type: "pickup", riderFirstName: "Karim", riderLastName: "Nabil", riderPhone: "01155553333", order: 1 },
+        { id: "sp3", name: "Groom's House", type: "pickup", riderFirstName: "Karim", riderLastName: "Nabil", riderPhone: "01155553333", order: 1, coords: { lat: 30.0640, lng: 31.2800 } },
       ],
       vehicles: [{ id: "v6", name: "Luxury Van", seats: 7 }],
       driverAssignments: [{ id: "da6", driverPhone: userPhone, driverFirstName: "John", driverLastName: "Doe", vehicleId: "v6", segmentFrom: "Bride's House", segmentTo: "Grand Ballroom" }],

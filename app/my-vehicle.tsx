@@ -6,47 +6,163 @@ import {
   Pressable,
   Platform,
   ScrollView,
+  Alert,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Feather } from "@expo/vector-icons";
+import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
 import Colors from "@/constants/colors";
 
-const SAVED_VEHICLES = [
+type VehicleType = "Car" | "Micro" | "Mini" | "Bus";
+
+interface Vehicle {
+  id: string;
+  name: string;
+  plateLetters: string;
+  plateNumbers: string;
+  seats: string;
+  type: VehicleType;
+  isDefault: boolean;
+}
+
+const VEHICLE_TYPE_ICONS: Record<VehicleType, { name: string; family: "mci" | "feather" }> = {
+  Car: { name: "car-side", family: "mci" },
+  Micro: { name: "van-passenger", family: "mci" },
+  Mini: { name: "bus-side", family: "mci" },
+  Bus: { name: "bus-articulated-front", family: "mci" },
+};
+
+const VEHICLE_TYPES: VehicleType[] = ["Car", "Micro", "Mini", "Bus"];
+
+const INITIAL_VEHICLES: Vehicle[] = [
   {
     id: "1",
     name: "Toyota Hiace",
-    plate: "ABC 1234",
-    color: "White",
-    seats: 8,
-    type: "Van",
+    plateLetters: "أ ب ج",
+    plateNumbers: "1234",
+    seats: "8",
+    type: "Micro",
     isDefault: true,
   },
   {
     id: "2",
     name: "Hyundai H1",
-    plate: "XYZ 5678",
-    color: "Silver",
-    seats: 6,
-    type: "Van",
+    plateLetters: "س ص ط",
+    plateNumbers: "5678",
+    seats: "6",
+    type: "Mini",
     isDefault: false,
   },
 ];
 
+function VehicleIcon({ type, size, color }: { type: VehicleType; size: number; color: string }) {
+  const icon = VEHICLE_TYPE_ICONS[type];
+  return <MaterialCommunityIcons name={icon.name as any} size={size} color={color} />;
+}
+
 export default function MyVehicleScreen() {
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [vehicleName, setVehicleName] = useState("");
-  const [plate, setPlate] = useState("");
-  const [vehicleColor, setVehicleColor] = useState("");
-  const [seats, setSeats] = useState("");
-  const [vehicleType, setVehicleType] = useState("Sedan");
 
-  const vehicleTypes = ["Sedan", "SUV", "Van", "Bus", "Pickup"];
+  const [vehicles, setVehicles] = useState<Vehicle[]>(INITIAL_VEHICLES);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const [vehicleName, setVehicleName] = useState("");
+  const [plateLetters, setPlateLetters] = useState("");
+  const [plateNumbers, setPlateNumbers] = useState("");
+  const [seats, setSeats] = useState("");
+  const [vehicleType, setVehicleType] = useState<VehicleType>("Car");
+
+  const resetForm = () => {
+    setVehicleName("");
+    setPlateLetters("");
+    setPlateNumbers("");
+    setSeats("");
+    setVehicleType("Car");
+    setEditingId(null);
+  };
+
+  const openAddForm = () => {
+    resetForm();
+    setEditingId(null);
+    setShowAddForm(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const closeForm = () => {
+    setShowAddForm(false);
+    resetForm();
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const startEdit = (vehicle: Vehicle) => {
+    setVehicleName(vehicle.name);
+    setPlateLetters(vehicle.plateLetters);
+    setPlateNumbers(vehicle.plateNumbers);
+    setSeats(vehicle.seats);
+    setVehicleType(vehicle.type);
+    setEditingId(vehicle.id);
+    setShowAddForm(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const saveVehicle = () => {
+    if (!vehicleName.trim() || !plateLetters.trim() || !plateNumbers.trim()) return;
+
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+    if (editingId) {
+      setVehicles((prev) =>
+        prev.map((v) =>
+          v.id === editingId
+            ? { ...v, name: vehicleName.trim(), plateLetters: plateLetters.trim(), plateNumbers: plateNumbers.trim(), seats: seats || "4", type: vehicleType }
+            : v
+        )
+      );
+    } else {
+      const newVehicle: Vehicle = {
+        id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
+        name: vehicleName.trim(),
+        plateLetters: plateLetters.trim(),
+        plateNumbers: plateNumbers.trim(),
+        seats: seats || "4",
+        type: vehicleType,
+        isDefault: vehicles.length === 0,
+      };
+      setVehicles((prev) => [...prev, newVehicle]);
+    }
+
+    setShowAddForm(false);
+    resetForm();
+  };
+
+  const deleteVehicle = (id: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (Platform.OS === "web") {
+      if (confirm("Remove this vehicle?")) {
+        setVehicles((prev) => prev.filter((v) => v.id !== id));
+        if (editingId === id) closeForm();
+      }
+    } else {
+      Alert.alert("Remove Vehicle", "Are you sure you want to remove this vehicle?", [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: () => {
+            setVehicles((prev) => prev.filter((v) => v.id !== id));
+            if (editingId === id) closeForm();
+          },
+        },
+      ]);
+    }
+  };
+
+  const canSave = vehicleName.trim() && plateLetters.trim() && plateNumbers.trim();
 
   return (
     <View style={styles.container}>
@@ -73,10 +189,7 @@ export default function MyVehicleScreen() {
           </Pressable>
           <Text style={styles.topTitle}>My Vehicles</Text>
           <Pressable
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowAddForm(!showAddForm);
-            }}
+            onPress={showAddForm ? closeForm : openAddForm}
             style={styles.addBtn}
             hitSlop={12}
           >
@@ -90,7 +203,7 @@ export default function MyVehicleScreen() {
 
         {showAddForm && (
           <View style={styles.addFormCard}>
-            <Text style={styles.formTitle}>Add New Vehicle</Text>
+            <Text style={styles.formTitle}>{editingId ? "Edit Vehicle" : "Add New Vehicle"}</Text>
 
             <View style={styles.formField}>
               <Text style={styles.fieldLabel}>VEHICLE NAME</Text>
@@ -107,35 +220,46 @@ export default function MyVehicleScreen() {
             </View>
 
             <View style={styles.formField}>
-              <Text style={styles.fieldLabel}>LICENSE PLATE</Text>
-              <View style={styles.inputWrap}>
-                <Feather name="hash" size={16} color={Colors.textMuted} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="e.g. ABC 1234"
-                  placeholderTextColor={Colors.textMuted}
-                  value={plate}
-                  onChangeText={setPlate}
-                  autoCapitalize="characters"
-                />
+              <Text style={styles.fieldLabel}>NUMBER PLATE</Text>
+              <View style={styles.plateRow}>
+                <View style={styles.plateSection}>
+                  <Text style={styles.plateSectionLabel}>Letters (max 3)</Text>
+                  <View style={styles.plateInputWrap}>
+                    <TextInput
+                      style={styles.plateInput}
+                      placeholder="أ ب ج"
+                      placeholderTextColor={Colors.textMuted}
+                      value={plateLetters}
+                      onChangeText={(t) => {
+                        const cleaned = t.replace(/[^٠-٩a-zA-Zأ-يء-ئ\s]/g, "");
+                        if (cleaned.replace(/\s/g, "").length <= 3) setPlateLetters(cleaned);
+                      }}
+                      textAlign="center"
+                    />
+                  </View>
+                </View>
+                <View style={styles.plateDivider} />
+                <View style={styles.plateSection}>
+                  <Text style={styles.plateSectionLabel}>Numbers (max 4)</Text>
+                  <View style={styles.plateInputWrap}>
+                    <TextInput
+                      style={styles.plateInput}
+                      placeholder="1234"
+                      placeholderTextColor={Colors.textMuted}
+                      value={plateNumbers}
+                      onChangeText={(t) => {
+                        const nums = t.replace(/[^0-9٠-٩]/g, "");
+                        if (nums.length <= 4) setPlateNumbers(nums);
+                      }}
+                      keyboardType="number-pad"
+                      textAlign="center"
+                    />
+                  </View>
+                </View>
               </View>
             </View>
 
             <View style={styles.formRow}>
-              <View style={[styles.formField, { flex: 1 }]}>
-                <Text style={styles.fieldLabel}>COLOR</Text>
-                <View style={styles.inputWrap}>
-                  <Feather name="droplet" size={16} color={Colors.textMuted} />
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Color"
-                    placeholderTextColor={Colors.textMuted}
-                    value={vehicleColor}
-                    onChangeText={setVehicleColor}
-                  />
-                </View>
-              </View>
-
               <View style={[styles.formField, { flex: 1 }]}>
                 <Text style={styles.fieldLabel}>SEATS</Text>
                 <View style={styles.inputWrap}>
@@ -145,7 +269,10 @@ export default function MyVehicleScreen() {
                     placeholder="4"
                     placeholderTextColor={Colors.textMuted}
                     value={seats}
-                    onChangeText={setSeats}
+                    onChangeText={(t) => {
+                      const nums = t.replace(/[^0-9]/g, "");
+                      if (nums.length <= 3) setSeats(nums);
+                    }}
                     keyboardType="number-pad"
                   />
                 </View>
@@ -154,12 +281,8 @@ export default function MyVehicleScreen() {
 
             <View style={styles.formField}>
               <Text style={styles.fieldLabel}>VEHICLE TYPE</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.typeChips}
-              >
-                {vehicleTypes.map((type) => (
+              <View style={styles.typeGrid}>
+                {VEHICLE_TYPES.map((type) => (
                   <Pressable
                     key={type}
                     onPress={() => {
@@ -167,53 +290,55 @@ export default function MyVehicleScreen() {
                       setVehicleType(type);
                     }}
                     style={[
-                      styles.typeChip,
-                      vehicleType === type && styles.typeChipActive,
+                      styles.typeCard,
+                      vehicleType === type && styles.typeCardActive,
                     ]}
                   >
+                    <VehicleIcon
+                      type={type}
+                      size={28}
+                      color={vehicleType === type ? Colors.black : Colors.primary}
+                    />
                     <Text
                       style={[
-                        styles.typeChipText,
-                        vehicleType === type && styles.typeChipTextActive,
+                        styles.typeCardText,
+                        vehicleType === type && styles.typeCardTextActive,
                       ]}
                     >
                       {type}
                     </Text>
                   </Pressable>
                 ))}
-              </ScrollView>
+              </View>
             </View>
 
             <Pressable
-              onPress={() => {
-                Haptics.notificationAsync(
-                  Haptics.NotificationFeedbackType.Success
-                );
-                setShowAddForm(false);
-                setVehicleName("");
-                setPlate("");
-                setVehicleColor("");
-                setSeats("");
-              }}
+              onPress={saveVehicle}
+              disabled={!canSave}
               style={({ pressed }) => [
                 styles.saveBtn,
                 pressed && styles.saveBtnPressed,
+                !canSave && styles.saveBtnDisabled,
               ]}
             >
-              <Text style={styles.saveBtnText}>Save Vehicle</Text>
+              <Text style={[styles.saveBtnText, !canSave && styles.saveBtnTextDisabled]}>
+                {editingId ? "Update Vehicle" : "Save Vehicle"}
+              </Text>
             </Pressable>
           </View>
         )}
 
         <View style={styles.vehicleList}>
-          {SAVED_VEHICLES.map((vehicle) => (
+          {vehicles.length === 0 && (
+            <View style={styles.emptyState}>
+              <MaterialCommunityIcons name="car-off" size={40} color={Colors.textMuted} />
+              <Text style={styles.emptyText}>No vehicles added yet</Text>
+            </View>
+          )}
+          {vehicles.map((vehicle) => (
             <View key={vehicle.id} style={styles.vehicleCard}>
               <View style={styles.vehicleIconWrap}>
-                <Feather
-                  name={vehicle.type === "Van" ? "truck" : "navigation"}
-                  size={24}
-                  color={Colors.primary}
-                />
+                <VehicleIcon type={vehicle.type} size={26} color={Colors.primary} />
               </View>
 
               <View style={styles.vehicleInfo}>
@@ -226,42 +351,34 @@ export default function MyVehicleScreen() {
                   )}
                 </View>
 
+                <View style={styles.plateDisplay}>
+                  <Text style={styles.plateDisplayLetters}>{vehicle.plateLetters}</Text>
+                  <View style={styles.plateDisplayDivider} />
+                  <Text style={styles.plateDisplayNumbers}>{vehicle.plateNumbers}</Text>
+                </View>
+
                 <View style={styles.vehicleDetails}>
                   <View style={styles.detailItem}>
-                    <Feather name="hash" size={12} color={Colors.textMuted} />
-                    <Text style={styles.detailText}>{vehicle.plate}</Text>
-                  </View>
-                  <View style={styles.detailItem}>
-                    <Feather
-                      name="droplet"
-                      size={12}
-                      color={Colors.textMuted}
-                    />
-                    <Text style={styles.detailText}>{vehicle.color}</Text>
-                  </View>
-                  <View style={styles.detailItem}>
                     <Feather name="users" size={12} color={Colors.textMuted} />
-                    <Text style={styles.detailText}>
-                      {vehicle.seats} seats
-                    </Text>
+                    <Text style={styles.detailText}>{vehicle.seats} seats</Text>
+                  </View>
+                  <View style={styles.detailItem}>
+                    <VehicleIcon type={vehicle.type} size={13} color={Colors.textMuted} />
+                    <Text style={styles.detailText}>{vehicle.type}</Text>
                   </View>
                 </View>
               </View>
 
               <View style={styles.vehicleActions}>
                 <Pressable
-                  onPress={() =>
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-                  }
+                  onPress={() => startEdit(vehicle)}
                   style={styles.vehicleActionBtn}
                   hitSlop={8}
                 >
                   <Feather name="edit-2" size={16} color={Colors.textMuted} />
                 </Pressable>
                 <Pressable
-                  onPress={() =>
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-                  }
+                  onPress={() => deleteVehicle(vehicle.id)}
                   style={styles.vehicleActionBtn}
                   hitSlop={8}
                 >
@@ -366,29 +483,73 @@ const styles = StyleSheet.create({
     color: Colors.text,
     outlineStyle: "none" as any,
   },
+  plateRow: {
+    flexDirection: "row",
+    gap: 0,
+    borderRadius: 12,
+    overflow: "hidden",
+    backgroundColor: Colors.background,
+  },
+  plateSection: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 8,
+    gap: 4,
+  },
+  plateSectionLabel: {
+    fontSize: 10,
+    fontFamily: "Outfit_500Medium",
+    color: Colors.textMuted,
+  },
+  plateInputWrap: {
+    width: "100%",
+    height: 40,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  plateInput: {
+    width: "100%",
+    fontSize: 18,
+    fontFamily: "Outfit_700Bold",
+    color: Colors.text,
+    textAlign: "center",
+    outlineStyle: "none" as any,
+  },
+  plateDivider: {
+    width: 1,
+    backgroundColor: Colors.border,
+    marginVertical: 8,
+  },
   formRow: {
     flexDirection: "row",
     gap: 12,
   },
-  typeChips: {
+  typeGrid: {
     flexDirection: "row",
-    gap: 8,
+    gap: 10,
+    marginTop: 4,
   },
-  typeChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
+  typeCard: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 14,
+    borderRadius: 14,
     backgroundColor: Colors.background,
+    borderWidth: 1.5,
+    borderColor: "transparent",
   },
-  typeChipActive: {
+  typeCardActive: {
     backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
   },
-  typeChipText: {
-    fontSize: 13,
-    fontFamily: "Outfit_500Medium",
+  typeCardText: {
+    fontSize: 12,
+    fontFamily: "Outfit_600SemiBold",
     color: Colors.textMuted,
   },
-  typeChipTextActive: {
+  typeCardTextActive: {
     color: Colors.black,
   },
   saveBtn: {
@@ -402,13 +563,29 @@ const styles = StyleSheet.create({
     opacity: 0.85,
     transform: [{ scale: 0.98 }],
   },
+  saveBtnDisabled: {
+    backgroundColor: Colors.border,
+  },
   saveBtnText: {
     fontSize: 16,
     fontFamily: "Outfit_600SemiBold",
     color: Colors.black,
   },
+  saveBtnTextDisabled: {
+    color: Colors.textMuted,
+  },
   vehicleList: {
     gap: 14,
+  },
+  emptyState: {
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 40,
+  },
+  emptyText: {
+    fontSize: 15,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textMuted,
   },
   vehicleCard: {
     backgroundColor: Colors.surface,
@@ -450,6 +627,33 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: "Outfit_500Medium",
     color: Colors.success,
+  },
+  plateDisplay: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.background,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    alignSelf: "flex-start",
+    gap: 0,
+  },
+  plateDisplayLetters: {
+    fontSize: 13,
+    fontFamily: "Outfit_700Bold",
+    color: Colors.primary,
+    paddingRight: 8,
+  },
+  plateDisplayDivider: {
+    width: 1,
+    height: 14,
+    backgroundColor: Colors.border,
+  },
+  plateDisplayNumbers: {
+    fontSize: 13,
+    fontFamily: "Outfit_700Bold",
+    color: Colors.text,
+    paddingLeft: 8,
   },
   vehicleDetails: {
     flexDirection: "row",

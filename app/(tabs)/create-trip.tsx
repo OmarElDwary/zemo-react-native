@@ -45,8 +45,8 @@ interface DriverAssignment {
 const TOTAL_STEPS = 9;
 
 const SAVED_VEHICLES = [
-  { id: "1", name: "Toyota Hiace", plate: "ABC 1234", seats: 8 },
-  { id: "2", name: "Hyundai H1", plate: "XYZ 5678", seats: 6 },
+  { id: "1", name: "Toyota Hiace", plateLetters: "أ ب ج", plateNumbers: "1234", seats: 8, type: "Micro" },
+  { id: "2", name: "Hyundai H1", plateLetters: "س ص ط", plateNumbers: "5678", seats: 6, type: "Mini" },
 ];
 
 
@@ -563,7 +563,7 @@ export default function CreateTripTab() {
               </View>
               <View style={styles.selectInfo}>
                 <Text style={styles.selectName}>{v.name}</Text>
-                <Text style={styles.selectMeta}>{v.plate} - {v.seats} seats</Text>
+                <Text style={styles.selectMeta}>{v.plateLetters} | {v.plateNumbers} - {v.seats} seats</Text>
               </View>
               <View style={[styles.checkbox, selected && styles.checkboxActive]}>
                 {selected && <Feather name="check" size={14} color={Colors.black} />}

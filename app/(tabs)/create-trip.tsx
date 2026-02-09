@@ -88,7 +88,10 @@ export default function CreateTripTab() {
   const [scheduleType, setScheduleType] = useState<ScheduleType>(null);
   const [scheduleDate, setScheduleDate] = useState("");
   const [scheduleTime, setScheduleTime] = useState("");
+  const [endTime, setEndTime] = useState("");
   const [recurringFreq, setRecurringFreq] = useState<RecurringFreq>("daily");
+  const [recurringExceptions, setRecurringExceptions] = useState<string[]>([]);
+  const [newException, setNewException] = useState("");
 
   const [joinCode] = useState(
     () =>
@@ -252,6 +255,9 @@ export default function CreateTripTab() {
     setScheduleType(null);
     setScheduleDate("");
     setScheduleTime("");
+    setEndTime("");
+    setRecurringExceptions([]);
+    setNewException("");
     setTripCreated(false);
     setCodeCopied(false);
   };
@@ -827,6 +833,37 @@ export default function CreateTripTab() {
     );
   };
 
+  const getExceptionPlaceholder = () => {
+    if (recurringFreq === "daily") return "DD / MM / YYYY";
+    if (recurringFreq === "weekly") return "DD / MM / YYYY (week of)";
+    return "MM / YYYY";
+  };
+
+  const getExceptionLabel = () => {
+    if (recurringFreq === "daily") return "SKIP SPECIFIC DAYS";
+    if (recurringFreq === "weekly") return "SKIP SPECIFIC WEEKS";
+    return "SKIP SPECIFIC MONTHS";
+  };
+
+  const getExceptionHint = () => {
+    if (recurringFreq === "daily") return "Add dates when no trip should run (e.g. holidays)";
+    if (recurringFreq === "weekly") return "Add dates to skip the entire week containing that day";
+    return "Add months to skip (e.g. vacation month)";
+  };
+
+  const addException = () => {
+    const val = newException.trim();
+    if (!val || recurringExceptions.includes(val)) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setRecurringExceptions((prev) => [...prev, val]);
+    setNewException("");
+  };
+
+  const removeException = (val: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setRecurringExceptions((prev) => prev.filter((e) => e !== val));
+  };
+
   const renderSchedule = () => (
     <View style={styles.stepContent}>
       <View style={styles.stepHeader}>
@@ -858,6 +895,7 @@ export default function CreateTripTab() {
           </Pressable>
         ))}
       </View>
+
       {scheduleType === "scheduled" && (
         <View style={styles.dateTimeSection}>
           <View style={styles.formField}>
@@ -868,20 +906,46 @@ export default function CreateTripTab() {
             </View>
           </View>
           <View style={styles.formField}>
-            <Text style={styles.fieldLabel}>TIME</Text>
+            <Text style={styles.fieldLabel}>START TIME</Text>
             <View style={styles.inputWrap}>
               <Feather name="clock" size={16} color={Colors.textMuted} />
               <TextInput style={styles.input} placeholder="HH : MM" placeholderTextColor={Colors.textMuted} value={scheduleTime} onChangeText={setScheduleTime} keyboardType="number-pad" />
             </View>
           </View>
+          <View style={styles.formField}>
+            <View style={styles.optionalLabelRow}>
+              <Text style={styles.fieldLabel}>END TIME</Text>
+              <Text style={styles.optionalTag}>Optional</Text>
+            </View>
+            <View style={styles.inputWrap}>
+              <Feather name="clock" size={16} color={Colors.textMuted} />
+              <TextInput style={styles.input} placeholder="HH : MM" placeholderTextColor={Colors.textMuted} value={endTime} onChangeText={setEndTime} keyboardType="number-pad" />
+            </View>
+          </View>
         </View>
       )}
+
+      {scheduleType === "now" && (
+        <View style={styles.dateTimeSection}>
+          <View style={styles.formField}>
+            <View style={styles.optionalLabelRow}>
+              <Text style={styles.fieldLabel}>END TIME</Text>
+              <Text style={styles.optionalTag}>Optional</Text>
+            </View>
+            <View style={styles.inputWrap}>
+              <Feather name="clock" size={16} color={Colors.textMuted} />
+              <TextInput style={styles.input} placeholder="HH : MM" placeholderTextColor={Colors.textMuted} value={endTime} onChangeText={setEndTime} keyboardType="number-pad" />
+            </View>
+          </View>
+        </View>
+      )}
+
       {scheduleType === "recurring" && (
         <View style={styles.recurringSection}>
           <Text style={styles.fieldLabel}>FREQUENCY</Text>
           <View style={styles.freqRow}>
             {(["daily", "weekly", "monthly"] as RecurringFreq[]).map((f) => (
-              <Pressable key={f} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setRecurringFreq(f); }} style={[styles.freqChip, recurringFreq === f && styles.freqChipActive]}>
+              <Pressable key={f} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setRecurringFreq(f); setRecurringExceptions([]); setNewException(""); }} style={[styles.freqChip, recurringFreq === f && styles.freqChipActive]}>
                 <Text style={[styles.freqText, recurringFreq === f && styles.freqTextActive]}>{f.charAt(0).toUpperCase() + f.slice(1)}</Text>
               </Pressable>
             ))}
@@ -892,6 +956,58 @@ export default function CreateTripTab() {
               <Feather name="clock" size={16} color={Colors.textMuted} />
               <TextInput style={styles.input} placeholder="HH : MM" placeholderTextColor={Colors.textMuted} value={scheduleTime} onChangeText={setScheduleTime} keyboardType="number-pad" />
             </View>
+          </View>
+          <View style={styles.formField}>
+            <View style={styles.optionalLabelRow}>
+              <Text style={styles.fieldLabel}>END TIME</Text>
+              <Text style={styles.optionalTag}>Optional</Text>
+            </View>
+            <View style={styles.inputWrap}>
+              <Feather name="clock" size={16} color={Colors.textMuted} />
+              <TextInput style={styles.input} placeholder="HH : MM" placeholderTextColor={Colors.textMuted} value={endTime} onChangeText={setEndTime} keyboardType="number-pad" />
+            </View>
+          </View>
+
+          <View style={styles.exceptionsSection}>
+            <View style={styles.optionalLabelRow}>
+              <Text style={styles.fieldLabel}>{getExceptionLabel()}</Text>
+              <Text style={styles.optionalTag}>Optional</Text>
+            </View>
+            <Text style={styles.exceptionHint}>{getExceptionHint()}</Text>
+            <View style={styles.addStopRow}>
+              <View style={styles.addStopInputWrap}>
+                <Feather name="calendar" size={16} color={Colors.textMuted} />
+                <TextInput
+                  style={styles.addStopInput}
+                  placeholder={getExceptionPlaceholder()}
+                  placeholderTextColor={Colors.textMuted}
+                  value={newException}
+                  onChangeText={setNewException}
+                  keyboardType="number-pad"
+                  onSubmitEditing={addException}
+                />
+              </View>
+              <Pressable
+                onPress={addException}
+                disabled={!newException.trim()}
+                style={[styles.addStopBtn, !newException.trim() && styles.addStopBtnDisabled]}
+              >
+                <Feather name="plus" size={20} color={Colors.black} />
+              </Pressable>
+            </View>
+            {recurringExceptions.length > 0 && (
+              <View style={styles.exceptionChips}>
+                {recurringExceptions.map((ex) => (
+                  <View key={ex} style={styles.exceptionChip}>
+                    <Feather name="x-circle" size={14} color={Colors.error} />
+                    <Text style={styles.exceptionChipText}>{ex}</Text>
+                    <Pressable onPress={() => removeException(ex)} hitSlop={8}>
+                      <Feather name="x" size={14} color={Colors.textMuted} />
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
         </View>
       )}
@@ -1050,6 +1166,14 @@ export default function CreateTripTab() {
                     ? `${recurringFreq.charAt(0).toUpperCase() + recurringFreq.slice(1)} at ${scheduleTime || "Time TBD"}`
                     : "Draft (not scheduled)"}
             </Text>
+            {endTime ? (
+              <Text style={styles.reviewMeta}>Ends at {endTime}</Text>
+            ) : null}
+            {scheduleType === "recurring" && recurringExceptions.length > 0 && (
+              <Text style={styles.reviewMeta}>
+                Skips: {recurringExceptions.join(", ")}
+              </Text>
+            )}
           </View>
 
           <View style={styles.reviewDivider} />
@@ -1294,8 +1418,15 @@ const styles = StyleSheet.create({
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },
   radioActive: { borderColor: Colors.primary },
   radioInner: { width: 12, height: 12, borderRadius: 6, backgroundColor: Colors.primary },
+  optionalLabelRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  optionalTag: { fontSize: 10, fontFamily: "Outfit_500Medium", color: Colors.textMuted, backgroundColor: "rgba(255,255,255,0.06)", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, overflow: "hidden" },
   dateTimeSection: { gap: 14, marginTop: 8 },
   recurringSection: { marginTop: 8, gap: 8 },
+  exceptionsSection: { marginTop: 16, gap: 8 },
+  exceptionHint: { fontSize: 12, fontFamily: "Outfit_400Regular", color: Colors.textMuted, marginBottom: 4 },
+  exceptionChips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
+  exceptionChip: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "rgba(239, 68, 68, 0.08)", borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: "rgba(239, 68, 68, 0.2)" },
+  exceptionChipText: { fontSize: 13, fontFamily: "Outfit_500Medium", color: Colors.text },
   freqRow: { flexDirection: "row", gap: 10 },
   freqChip: { flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: Colors.surface, alignItems: "center" },
   freqChipActive: { backgroundColor: Colors.primary },

@@ -19,8 +19,8 @@ import * as Haptics from "expo-haptics";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/query-client";
 import Colors from "@/constants/colors";
-import { useState, useMemo } from "react";
-import MapView, { Marker, Polyline, PROVIDER_DEFAULT } from "react-native-maps";
+import { useState } from "react";
+import RouteMap from "@/components/RouteMap";
 
 interface JoinRequest {
   id: string;
@@ -245,37 +245,12 @@ export default function TripDetailScreen() {
     { name: trip.dropoffHub, type: "end", coords: trip.dropoffHubCoords },
   ];
 
-  const mapMarkers = routeStops.filter((s) => s.coords);
-  const polylineCoords = mapMarkers.map((s) => ({
-    latitude: s.coords!.lat,
-    longitude: s.coords!.lng,
-  }));
-
-  const hasMap = mapMarkers.length >= 2;
-
   const markerColor = (type: string) => {
     if (type === "start") return Colors.success;
     if (type === "end") return Colors.primary;
     if (type === "rest") return Colors.accent;
     return Colors.warning;
   };
-
-  const initialRegion = hasMap
-    ? (() => {
-        const lats = mapMarkers.map((m) => m.coords!.lat);
-        const lngs = mapMarkers.map((m) => m.coords!.lng);
-        const minLat = Math.min(...lats);
-        const maxLat = Math.max(...lats);
-        const minLng = Math.min(...lngs);
-        const maxLng = Math.max(...lngs);
-        return {
-          latitude: (minLat + maxLat) / 2,
-          longitude: (minLng + maxLng) / 2,
-          latitudeDelta: (maxLat - minLat) * 1.5 + 0.02,
-          longitudeDelta: (maxLng - minLng) * 1.5 + 0.02,
-        };
-      })()
-    : undefined;
 
   return (
     <View style={styles.container}>
@@ -360,54 +335,10 @@ export default function TripDetailScreen() {
           </View>
         </View>
 
-        {hasMap && initialRegion && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Route Map</Text>
-            <View style={styles.mapContainer}>
-              <MapView
-                provider={PROVIDER_DEFAULT}
-                style={styles.map}
-                initialRegion={initialRegion}
-                scrollEnabled={false}
-                zoomEnabled={false}
-                pitchEnabled={false}
-                rotateEnabled={false}
-              >
-                {mapMarkers.map((stop, i) => (
-                  <Marker
-                    key={i}
-                    coordinate={{ latitude: stop.coords!.lat, longitude: stop.coords!.lng }}
-                    title={stop.name}
-                    description={
-                      stop.type === "start" ? "Pickup Hub" : stop.type === "end" ? "Drop-off Hub" : "Stop"
-                    }
-                    pinColor={markerColor(stop.type)}
-                  />
-                ))}
-                <Polyline
-                  coordinates={polylineCoords}
-                  strokeColor={Colors.primary}
-                  strokeWidth={3}
-                  lineDashPattern={[6, 4]}
-                />
-              </MapView>
-              <View style={styles.mapLegend}>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: Colors.success }]} />
-                  <Text style={styles.legendText}>Pickup</Text>
-                </View>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: Colors.warning }]} />
-                  <Text style={styles.legendText}>Stops</Text>
-                </View>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: Colors.primary }]} />
-                  <Text style={styles.legendText}>Drop-off</Text>
-                </View>
-              </View>
-            </View>
-          </View>
-        )}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Route Map</Text>
+          <RouteMap stops={routeStops} />
+        </View>
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Route</Text>
@@ -863,37 +794,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: "Outfit_600SemiBold",
     color: Colors.text,
-  },
-  mapContainer: {
-    borderRadius: 16,
-    overflow: "hidden",
-    backgroundColor: Colors.surface,
-  },
-  map: {
-    width: "100%",
-    height: 220,
-  },
-  mapLegend: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 20,
-    paddingVertical: 10,
-    backgroundColor: Colors.surface,
-  },
-  legendItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  legendDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  legendText: {
-    fontSize: 12,
-    fontFamily: "Outfit_400Regular",
-    color: Colors.textMuted,
   },
   routeCard: {
     backgroundColor: Colors.surface,

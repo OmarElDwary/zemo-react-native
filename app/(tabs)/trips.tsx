@@ -5,6 +5,8 @@ import {
   Pressable,
   Platform,
   ScrollView,
+  ActivityIndicator,
+  RefreshControl,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
@@ -12,74 +14,54 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { queryClient } from "@/lib/query-client";
 import Colors from "@/constants/colors";
 
-type Filter = "all" | "active" | "upcoming" | "past";
+type Filter = "all" | "organized" | "joined";
 
-const TRIPS = [
-  {
-    id: "1",
-    title: "Cairo Airport Pickup",
-    date: "Today, 3:30 PM",
-    stops: 3,
-    riders: 5,
-    drivers: 1,
-    status: "active" as const,
-    role: "organizer" as const,
-  },
-  {
-    id: "2",
-    title: "Weekend Beach Trip",
-    date: "Sat, Feb 14",
-    stops: 4,
-    riders: 8,
-    drivers: 2,
-    status: "upcoming" as const,
-    role: "organizer" as const,
-  },
-  {
-    id: "3",
-    title: "Office Commute",
-    date: "Mon, Feb 16",
-    stops: 6,
-    riders: 12,
-    drivers: 3,
-    status: "upcoming" as const,
-    role: "passenger" as const,
-  },
-  {
-    id: "4",
-    title: "Company Retreat",
-    date: "Feb 10",
-    stops: 5,
-    riders: 20,
-    drivers: 4,
-    status: "past" as const,
-    role: "driver" as const,
-  },
-  {
-    id: "5",
-    title: "Airport Drop-off",
-    date: "Feb 8",
-    stops: 2,
-    riders: 3,
-    drivers: 1,
-    status: "past" as const,
-    role: "passenger" as const,
-  },
-];
+interface TripItem {
+  id: string;
+  name: string;
+  type: string;
+  pickupHub: string;
+  dropoffHub: string;
+  stopPoints: any[];
+  vehicles: any[];
+  driverAssignments: any[];
+  scheduleType: string;
+  scheduleDate: string;
+  scheduleTime: string;
+  joinCode: string;
+  organizerName: string;
+  role: string;
+  createdAt: string;
+}
 
 export default function TripsTab() {
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const [filter, setFilter] = useState<Filter>("all");
 
-  const filtered = filter === "all" ? TRIPS : TRIPS.filter((t) => t.status === filter);
+  const { data: trips = [], isLoading, isRefetching } = useQuery<TripItem[]>({
+    queryKey: ["/api/my-trips?phone=01012345678"],
+    staleTime: 10000,
+  });
 
-  const statusColor = (status: string) => {
-    if (status === "active") return Colors.success;
-    if (status === "upcoming") return Colors.primary;
-    return Colors.textMuted;
+  const filtered =
+    filter === "all"
+      ? trips
+      : filter === "organized"
+        ? trips.filter((t) => t.role === "organizer")
+        : trips.filter((t) => t.role === "passenger");
+
+  const scheduleText = (trip: TripItem) => {
+    if (trip.scheduleType === "now") return "Starting now";
+    if (trip.scheduleType === "scheduled") {
+      return `${trip.scheduleDate || "Date TBD"} at ${trip.scheduleTime || "Time TBD"}`;
+    }
+    if (trip.scheduleType === "recurring") return `Recurring at ${trip.scheduleTime || "Time TBD"}`;
+    return "Draft";
   };
 
   const roleLabel = (role: string) => {
@@ -87,6 +69,12 @@ export default function TripsTab() {
     if (role === "driver") return "Driver";
     if (role === "passenger") return "Passenger";
     return role;
+  };
+
+  const roleColor = (role: string) => {
+    if (role === "organizer") return Colors.primary;
+    if (role === "passenger") return Colors.success;
+    return Colors.warning;
   };
 
   return (
@@ -100,6 +88,13 @@ export default function TripsTab() {
           { paddingTop: (insets.top || webTopInset) + 12 },
         ]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] })}
+            tintColor={Colors.primary}
+          />
+        }
       >
         <Text style={styles.pageTitle}>My Trips</Text>
 
@@ -108,7 +103,7 @@ export default function TripsTab() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filters}
         >
-          {(["all", "active", "upcoming", "past"] as Filter[]).map((f) => (
+          {(["all", "organized", "joined"] as Filter[]).map((f) => (
             <Pressable
               key={f}
               onPress={() => {
@@ -129,53 +124,96 @@ export default function TripsTab() {
           ))}
         </ScrollView>
 
-        <View style={styles.tripList}>
-          {filtered.map((trip) => (
-            <Pressable
-              key={trip.id}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push(`/trip/${trip.id}`);
-              }}
-              style={({ pressed }) => [
-                styles.tripCard,
-                pressed && styles.tripCardPressed,
-              ]}
-            >
-              <View style={styles.cardTop}>
-                <View style={styles.cardTitleRow}>
-                  <View
-                    style={[
-                      styles.statusDot,
-                      { backgroundColor: statusColor(trip.status) },
-                    ]}
-                  />
-                  <Text style={styles.cardTitle}>{trip.title}</Text>
+        {isLoading ? (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator color={Colors.primary} size="large" />
+          </View>
+        ) : filtered.length === 0 ? (
+          <View style={styles.emptyWrap}>
+            <Feather name="navigation" size={32} color={Colors.textMuted} />
+            <Text style={styles.emptyTitle}>No trips yet</Text>
+            <Text style={styles.emptySubtitle}>
+              Create a trip or join one using a trip code
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.tripList}>
+            {filtered.map((trip) => (
+              <Pressable
+                key={trip.id}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push(`/trip/${trip.id}`);
+                }}
+                style={({ pressed }) => [
+                  styles.tripCard,
+                  pressed && styles.tripCardPressed,
+                ]}
+              >
+                <View style={styles.cardTop}>
+                  <View style={styles.cardTitleRow}>
+                    <View
+                      style={[
+                        styles.statusDot,
+                        {
+                          backgroundColor:
+                            trip.scheduleType === "now"
+                              ? Colors.success
+                              : trip.scheduleType === "draft"
+                                ? Colors.textMuted
+                                : Colors.primary,
+                        },
+                      ]}
+                    />
+                    <Text style={styles.cardTitle} numberOfLines={1}>
+                      {trip.name}
+                    </Text>
+                  </View>
+                  <View style={[styles.roleBadge, { backgroundColor: `${roleColor(trip.role)}15` }]}>
+                    <Text style={[styles.roleText, { color: roleColor(trip.role) }]}>
+                      {roleLabel(trip.role)}
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.roleBadge}>
-                  <Text style={styles.roleText}>{roleLabel(trip.role)}</Text>
-                </View>
-              </View>
 
-              <Text style={styles.cardDate}>{trip.date}</Text>
+                <Text style={styles.cardDate}>{scheduleText(trip)}</Text>
 
-              <View style={styles.cardStats}>
-                <View style={styles.statItem}>
-                  <Feather name="map-pin" size={13} color={Colors.textMuted} />
-                  <Text style={styles.statText}>{trip.stops} stops</Text>
+                <View style={styles.cardRoute}>
+                  <View style={[styles.routeDotSmall, { backgroundColor: Colors.success }]} />
+                  <Text style={styles.cardRouteText} numberOfLines={1}>
+                    {trip.pickupHub}
+                  </Text>
+                  <Feather name="arrow-right" size={12} color={Colors.textMuted} />
+                  <View style={[styles.routeDotSmall, { backgroundColor: Colors.primary }]} />
+                  <Text style={styles.cardRouteText} numberOfLines={1}>
+                    {trip.dropoffHub}
+                  </Text>
                 </View>
-                <View style={styles.statItem}>
-                  <Feather name="users" size={13} color={Colors.textMuted} />
-                  <Text style={styles.statText}>{trip.riders} riders</Text>
+
+                <View style={styles.cardStats}>
+                  <View style={styles.statItem}>
+                    <Feather name="map-pin" size={13} color={Colors.textMuted} />
+                    <Text style={styles.statText}>
+                      {(trip.stopPoints?.length || 0) + 2} stops
+                    </Text>
+                  </View>
+                  <View style={styles.statItem}>
+                    <Feather name="truck" size={13} color={Colors.textMuted} />
+                    <Text style={styles.statText}>
+                      {trip.vehicles?.length || 0} vehicles
+                    </Text>
+                  </View>
+                  <View style={styles.statItem}>
+                    <Feather name="users" size={13} color={Colors.textMuted} />
+                    <Text style={styles.statText}>
+                      {trip.driverAssignments?.length || 0} drivers
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.statItem}>
-                  <Feather name="truck" size={13} color={Colors.textMuted} />
-                  <Text style={styles.statText}>{trip.drivers} drivers</Text>
-                </View>
-              </View>
-            </Pressable>
-          ))}
-        </View>
+              </Pressable>
+            ))}
+          </View>
+        )}
 
         <View style={{ height: 20 }} />
       </ScrollView>
@@ -224,6 +262,27 @@ const styles = StyleSheet.create({
   filterTextActive: {
     color: Colors.black,
   },
+  loadingWrap: {
+    paddingVertical: 60,
+    alignItems: "center",
+  },
+  emptyWrap: {
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 60,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontFamily: "Outfit_600SemiBold",
+    color: Colors.text,
+    marginTop: 4,
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textMuted,
+    textAlign: "center",
+  },
   tripList: {
     gap: 12,
   },
@@ -263,18 +322,34 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
-    backgroundColor: "rgba(255, 107, 53, 0.12)",
   },
   roleText: {
     fontSize: 12,
     fontFamily: "Outfit_500Medium",
-    color: Colors.primary,
   },
   cardDate: {
     fontSize: 13,
     fontFamily: "Outfit_400Regular",
     color: Colors.textMuted,
     marginLeft: 16,
+  },
+  cardRoute: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginLeft: 16,
+    marginRight: 8,
+  },
+  routeDotSmall: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  cardRouteText: {
+    fontSize: 13,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textSecondary,
+    flex: 1,
   },
   cardStats: {
     flexDirection: "row",

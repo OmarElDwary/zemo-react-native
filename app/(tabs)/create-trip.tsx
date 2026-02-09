@@ -89,6 +89,8 @@ export default function CreateTripTab() {
   const [scheduleDate, setScheduleDate] = useState("");
   const [scheduleTime, setScheduleTime] = useState("");
   const [endTime, setEndTime] = useState("");
+  const [returnTime, setReturnTime] = useState("");
+  const [returnEndTime, setReturnEndTime] = useState("");
   const [recurringFreq, setRecurringFreq] = useState<RecurringFreq>("daily");
   const [skipDays, setSkipDays] = useState<string[]>([]);
   const [recurringExceptions, setRecurringExceptions] = useState<string[]>([]);
@@ -257,6 +259,8 @@ export default function CreateTripTab() {
     setScheduleDate("");
     setScheduleTime("");
     setEndTime("");
+    setReturnTime("");
+    setReturnEndTime("");
     setSkipDays([]);
     setRecurringExceptions([]);
     setNewException("");
@@ -866,6 +870,35 @@ export default function CreateTripTab() {
     setRecurringExceptions((prev) => prev.filter((e) => e !== val));
   };
 
+  const renderReturnTripSection = () => {
+    if (tripType !== "round-trip" || scheduleType === "draft" || !scheduleType) return null;
+    return (
+      <View style={styles.returnTripSection}>
+        <View style={styles.returnTripHeader}>
+          <Feather name="corner-down-left" size={16} color={Colors.primary} />
+          <Text style={styles.returnTripTitle}>RETURN TRIP</Text>
+        </View>
+        <View style={styles.formField}>
+          <Text style={styles.fieldLabel}>START TIME</Text>
+          <View style={styles.inputWrap}>
+            <Feather name="clock" size={16} color={Colors.textMuted} />
+            <TextInput style={styles.input} placeholder="HH : MM" placeholderTextColor={Colors.textMuted} value={returnTime} onChangeText={setReturnTime} keyboardType="number-pad" />
+          </View>
+        </View>
+        <View style={styles.formField}>
+          <View style={styles.optionalLabelRow}>
+            <Text style={styles.fieldLabel}>END TIME</Text>
+            <Text style={styles.optionalTag}>Optional</Text>
+          </View>
+          <View style={styles.inputWrap}>
+            <Feather name="clock" size={16} color={Colors.textMuted} />
+            <TextInput style={styles.input} placeholder="HH : MM" placeholderTextColor={Colors.textMuted} value={returnEndTime} onChangeText={setReturnEndTime} keyboardType="number-pad" />
+          </View>
+        </View>
+      </View>
+    );
+  };
+
   const renderSchedule = () => (
     <View style={styles.stepContent}>
       <View style={styles.stepHeader}>
@@ -1043,6 +1076,8 @@ export default function CreateTripTab() {
           )}
         </View>
       )}
+
+      {renderReturnTripSection()}
     </View>
   );
 
@@ -1184,6 +1219,11 @@ export default function CreateTripTab() {
                 Skips: {recurringExceptions.join(", ")}
               </Text>
             )}
+            {tripType === "round-trip" && returnTime ? (
+              <Text style={styles.reviewMeta}>
+                Return: {returnTime}{returnEndTime ? ` - ${returnEndTime}` : ""}
+              </Text>
+            ) : null}
           </View>
 
           <View style={styles.reviewDivider} />
@@ -1432,6 +1472,9 @@ const styles = StyleSheet.create({
   optionalTag: { fontSize: 10, fontFamily: "Outfit_500Medium", color: Colors.textMuted, backgroundColor: "rgba(255,255,255,0.06)", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, overflow: "hidden" },
   dateTimeSection: { gap: 14, marginTop: 8 },
   recurringSection: { marginTop: 8, gap: 8 },
+  returnTripSection: { marginTop: 20, gap: 14, borderTopWidth: 1, borderTopColor: Colors.border, paddingTop: 20 },
+  returnTripHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
+  returnTripTitle: { fontSize: 13, fontFamily: "Outfit_700Bold", color: Colors.primary, letterSpacing: 1.2 },
   exceptionsSection: { marginTop: 16, gap: 8 },
   dayPickerRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 4 },
   dayCircle: { width: 42, height: 42, borderRadius: 21, borderWidth: 1.5, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },

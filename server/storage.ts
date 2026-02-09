@@ -82,6 +82,175 @@ export class MemStorage implements IStorage {
     this.users = new Map();
     this.trips = new Map();
     this.joinRequests = new Map();
+    this.seedExampleTrips();
+  }
+
+  private seedExampleTrips() {
+    const userPhone = "01012345678";
+
+    const trip1: Trip = {
+      id: "seed-organizer-1",
+      name: "Weekend Beach Trip",
+      type: "round-trip",
+      pickupHub: "Downtown Station",
+      dropoffHub: "Sunset Beach Resort",
+      stopPoints: [
+        { id: "sp1", name: "Mall Entrance", type: "pickup", riderFirstName: "Sara", riderLastName: "Ali", riderPhone: "01198765432", order: 1 },
+      ],
+      vehicles: [{ id: "v1", name: "Toyota HiAce", seats: 12 }],
+      driverAssignments: [{ id: "da1", driverPhone: "01155556666", driverFirstName: "Ahmed", driverLastName: "Hassan", vehicleId: "v1", segmentFrom: "Downtown Station", segmentTo: "Sunset Beach Resort" }],
+      scheduleType: "scheduled",
+      scheduleDate: "2026-02-14",
+      scheduleTime: "08:00 AM",
+      endTime: "",
+      returnTime: "06:00 PM",
+      returnEndTime: "",
+      joinCode: "BEACH1",
+      organizerPhone: userPhone,
+      organizerName: "John Doe",
+      status: "active",
+      createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+
+    const trip2: Trip = {
+      id: "seed-rider-1",
+      name: "Office Commute",
+      type: "one-way",
+      pickupHub: "City Center Mall",
+      dropoffHub: "Tech Park Campus",
+      stopPoints: [],
+      vehicles: [{ id: "v2", name: "Mercedes Sprinter", seats: 15 }],
+      driverAssignments: [{ id: "da2", driverPhone: "01177778888", driverFirstName: "Omar", driverLastName: "Khalil", vehicleId: "v2", segmentFrom: "City Center Mall", segmentTo: "Tech Park Campus" }],
+      scheduleType: "recurring",
+      scheduleDate: "",
+      scheduleTime: "07:30 AM",
+      endTime: "",
+      returnTime: "",
+      returnEndTime: "",
+      joinCode: "OFFICE1",
+      organizerPhone: "01199998888",
+      organizerName: "Mike Smith",
+      status: "active",
+      createdAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+
+    const trip3: Trip = {
+      id: "seed-driver-1",
+      name: "Airport Shuttle",
+      type: "one-way",
+      pickupHub: "Hotel Grand Plaza",
+      dropoffHub: "International Airport",
+      stopPoints: [
+        { id: "sp2", name: "Convention Center", type: "pickup", riderFirstName: "Layla", riderLastName: "Nour", riderPhone: "01133334444", order: 1 },
+      ],
+      vehicles: [{ id: "v3", name: "Ford Transit", seats: 8 }],
+      driverAssignments: [{ id: "da3", driverPhone: userPhone, driverFirstName: "John", driverLastName: "Doe", vehicleId: "v3", segmentFrom: "Hotel Grand Plaza", segmentTo: "International Airport" }],
+      scheduleType: "scheduled",
+      scheduleDate: "2026-02-12",
+      scheduleTime: "05:00 AM",
+      endTime: "",
+      returnTime: "",
+      returnEndTime: "",
+      joinCode: "FLY001",
+      organizerPhone: "01122223333",
+      organizerName: "Nadia Mostafa",
+      status: "active",
+      createdAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+
+    const trip4: Trip = {
+      id: "seed-history-organizer",
+      name: "Company Retreat",
+      type: "round-trip",
+      pickupHub: "Main Office",
+      dropoffHub: "Mountain Lodge",
+      stopPoints: [],
+      vehicles: [{ id: "v4", name: "Bus A", seats: 30 }],
+      driverAssignments: [{ id: "da4", driverPhone: "01144445555", driverFirstName: "Tarek", driverLastName: "Saeed", vehicleId: "v4", segmentFrom: "Main Office", segmentTo: "Mountain Lodge" }],
+      scheduleType: "scheduled",
+      scheduleDate: "2026-01-20",
+      scheduleTime: "09:00 AM",
+      endTime: "",
+      returnTime: "04:00 PM",
+      returnEndTime: "",
+      joinCode: "RETRT1",
+      organizerPhone: userPhone,
+      organizerName: "John Doe",
+      status: "completed",
+      createdAt: new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+
+    const trip5: Trip = {
+      id: "seed-history-rider",
+      name: "Stadium Game Day",
+      type: "one-way",
+      pickupHub: "University Gate",
+      dropoffHub: "National Stadium",
+      stopPoints: [],
+      vehicles: [{ id: "v5", name: "Minibus", seats: 20 }],
+      driverAssignments: [{ id: "da5", driverPhone: "01166667777", driverFirstName: "Youssef", driverLastName: "Fawzy", vehicleId: "v5", segmentFrom: "University Gate", segmentTo: "National Stadium" }],
+      scheduleType: "scheduled",
+      scheduleDate: "2026-01-15",
+      scheduleTime: "03:00 PM",
+      endTime: "",
+      returnTime: "",
+      returnEndTime: "",
+      joinCode: "GAME01",
+      organizerPhone: "01188889999",
+      organizerName: "Ali Farid",
+      status: "completed",
+      createdAt: new Date(Date.now() - 25 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+
+    const trip6: Trip = {
+      id: "seed-history-driver",
+      name: "Wedding Transport",
+      type: "one-way",
+      pickupHub: "Bride's House",
+      dropoffHub: "Grand Ballroom",
+      stopPoints: [
+        { id: "sp3", name: "Groom's House", type: "pickup", riderFirstName: "Karim", riderLastName: "Nabil", riderPhone: "01155553333", order: 1 },
+      ],
+      vehicles: [{ id: "v6", name: "Luxury Van", seats: 7 }],
+      driverAssignments: [{ id: "da6", driverPhone: userPhone, driverFirstName: "John", driverLastName: "Doe", vehicleId: "v6", segmentFrom: "Bride's House", segmentTo: "Grand Ballroom" }],
+      scheduleType: "scheduled",
+      scheduleDate: "2026-01-10",
+      scheduleTime: "06:00 PM",
+      endTime: "",
+      returnTime: "",
+      returnEndTime: "",
+      joinCode: "WED001",
+      organizerPhone: "01111112222",
+      organizerName: "Hana Samir",
+      status: "completed",
+      createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+
+    [trip1, trip2, trip3, trip4, trip5, trip6].forEach((t) => this.trips.set(t.id, t));
+
+    const jr1: JoinRequest = {
+      id: "seed-jr-1",
+      tripId: "seed-rider-1",
+      requesterPhone: userPhone,
+      requesterName: "John Doe",
+      pickup: "City Center Mall",
+      dropoff: "Tech Park Campus",
+      status: "accepted",
+      createdAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+
+    const jr2: JoinRequest = {
+      id: "seed-jr-2",
+      tripId: "seed-history-rider",
+      requesterPhone: userPhone,
+      requesterName: "John Doe",
+      pickup: "University Gate",
+      dropoff: "National Stadium",
+      status: "accepted",
+      createdAt: new Date(Date.now() - 24 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+
+    [jr1, jr2].forEach((r) => this.joinRequests.set(r.id, r));
   }
 
   async getUser(id: string): Promise<User | undefined> {

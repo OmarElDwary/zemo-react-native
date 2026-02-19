@@ -82,7 +82,7 @@ export default function TripDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
-  const isOrganizer = true;
+  const userPhone = "01012345678";
 
   const [optionsMenuVisible, setOptionsMenuVisible] = useState(false);
   const [editDriverModal, setEditDriverModal] = useState(false);
@@ -110,6 +110,8 @@ export default function TripDetailScreen() {
   const { data: trip, isLoading } = useQuery<TripDetail>({
     queryKey: ["/api/trips", id],
   });
+
+  const isOrganizer = trip?.organizerPhone === userPhone;
 
   const acceptMutation = useMutation({
     mutationFn: async (requestId: string) => {
@@ -408,6 +410,24 @@ export default function TripDetailScreen() {
         { text: "Skip Me", onPress: () => {
           setOrganizerSkippedTomorrow(true);
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        }},
+      ]);
+    }
+  };
+
+  const handleLeaveTrip = () => {
+    setOptionsMenuVisible(false);
+    if (Platform.OS === "web") {
+      if (confirm("Leave this trip? You can rejoin later with the join code.")) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        router.replace("/(tabs)/trips");
+      }
+    } else {
+      Alert.alert("Leave Trip", "Leave this trip? You can rejoin later with the join code.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Leave", style: "destructive", onPress: () => {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+          router.replace("/(tabs)/trips");
         }},
       ]);
     }
@@ -850,61 +870,66 @@ export default function TripDetailScreen() {
       >
         <Pressable style={styles.optionsOverlay} onPress={() => setOptionsMenuVisible(false)}>
           <View style={[styles.optionsMenu, { top: (insets.top || webTopInset) + 12, right: 20 }]}>
-            <Pressable
-              onPress={handleEditTrip}
-              style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
-            >
-              <Feather name="edit-3" size={18} color={Colors.text} />
-              <Text style={styles.optionText}>Edit Trip</Text>
-            </Pressable>
-
-            {trip.scheduleType === "recurring" && (
-              <>
-                <Pressable
-                  onPress={handleSkipMeTomorrow}
-                  style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
-                >
-                  <Feather name={organizerSkippedTomorrow ? "user-check" : "user-x"} size={18} color={organizerSkippedTomorrow ? Colors.success : Colors.primary} />
-                  <Text style={[styles.optionText, { color: organizerSkippedTomorrow ? Colors.success : Colors.primary }]}>
-                    {organizerSkippedTomorrow ? "Rejoin Tomorrow" : "I'm Not Riding Tomorrow"}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={handleSkipTomorrow}
-                  style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
-                >
-                  <Feather name="skip-forward" size={18} color={Colors.warning} />
-                  <Text style={[styles.optionText, { color: Colors.warning }]}>Cancel Trip Tomorrow</Text>
-                </Pressable>
-              </>
+            {isOrganizer && (
+              <Pressable
+                onPress={handleEditTrip}
+                style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
+              >
+                <Feather name="edit-3" size={18} color={Colors.text} />
+                <Text style={styles.optionText}>Edit Trip</Text>
+              </Pressable>
             )}
 
-            {trip.joinCode ? (
+            {trip.scheduleType === "recurring" && (
               <Pressable
-                onPress={handleDeactivateJoinCode}
+                onPress={handleSkipMeTomorrow}
                 style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
               >
-                <Feather name="lock" size={18} color={Colors.warning} />
-                <Text style={[styles.optionText, { color: Colors.warning }]}>Deactivate Join Code</Text>
+                <Feather name={organizerSkippedTomorrow ? "user-check" : "user-x"} size={18} color={organizerSkippedTomorrow ? Colors.success : Colors.primary} />
+                <Text style={[styles.optionText, { color: organizerSkippedTomorrow ? Colors.success : Colors.primary }]}>
+                  {organizerSkippedTomorrow ? "Rejoin Tomorrow" : "I'm Not Riding Tomorrow"}
+                </Text>
               </Pressable>
-            ) : (
+            )}
+
+            {isOrganizer && trip.scheduleType === "recurring" && (
               <Pressable
-                onPress={handleReactivateJoinCode}
+                onPress={handleSkipTomorrow}
                 style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
               >
-                <Feather name="unlock" size={18} color={Colors.success} />
-                <Text style={[styles.optionText, { color: Colors.success }]}>Reactivate Join Code</Text>
+                <Feather name="skip-forward" size={18} color={Colors.warning} />
+                <Text style={[styles.optionText, { color: Colors.warning }]}>Cancel Trip Tomorrow</Text>
               </Pressable>
+            )}
+
+            {isOrganizer && (
+              trip.joinCode ? (
+                <Pressable
+                  onPress={handleDeactivateJoinCode}
+                  style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
+                >
+                  <Feather name="lock" size={18} color={Colors.warning} />
+                  <Text style={[styles.optionText, { color: Colors.warning }]}>Deactivate Join Code</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={handleReactivateJoinCode}
+                  style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
+                >
+                  <Feather name="unlock" size={18} color={Colors.success} />
+                  <Text style={[styles.optionText, { color: Colors.success }]}>Reactivate Join Code</Text>
+                </Pressable>
+              )
             )}
 
             <View style={styles.optionDivider} />
 
             <Pressable
-              onPress={handleDeleteTrip}
+              onPress={isOrganizer ? handleDeleteTrip : handleLeaveTrip}
               style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
             >
-              <Feather name="trash-2" size={18} color={Colors.error} />
-              <Text style={[styles.optionText, { color: Colors.error }]}>Delete Trip</Text>
+              <Feather name={isOrganizer ? "trash-2" : "log-out"} size={18} color={Colors.error} />
+              <Text style={[styles.optionText, { color: Colors.error }]}>{isOrganizer ? "Delete Trip" : "Leave Trip"}</Text>
             </Pressable>
           </View>
         </Pressable>

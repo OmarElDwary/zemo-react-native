@@ -1,17 +1,5 @@
 import { StyleSheet, View, Text, Platform } from "react-native";
 import Colors from "@/constants/colors";
-import { useEffect, useRef } from "react";
-
-let MapView: any = null;
-let Marker: any = null;
-let Polyline: any = null;
-
-if (Platform.OS !== "web") {
-  const Maps = require("react-native-maps");
-  MapView = Maps.default;
-  Marker = Maps.Marker;
-  Polyline = Maps.Polyline;
-}
 
 interface Coords {
   lat: number;
@@ -71,11 +59,9 @@ function getStopLabel(type: string): string {
   }
 }
 
-function WebMapFallback({ stops, driverLocation }: { stops: RouteStop[]; driverLocation?: DriverLocation }) {
-  const mapMarkers = stops.filter((s) => s.coords);
-
+export default function RouteMap({ stops, driverLocation, compact = false, interactive = false }: RouteMapProps) {
   return (
-    <View style={styles.webMap}>
+    <View style={[styles.webMap, interactive && styles.webMapInteractive]}>
       <View style={styles.webMapRoute}>
         {stops.map((stop, i) => (
           <View key={i} style={styles.webMapStop}>
@@ -86,6 +72,11 @@ function WebMapFallback({ stops, driverLocation }: { stops: RouteStop[]; driverL
                 <Text style={styles.webMapStopName} numberOfLines={1}>{stop.name}</Text>
                 <Text style={styles.webMapStopType}>{getStopLabel(stop.type)}</Text>
               </View>
+              {stop.coords && (
+                <Text style={styles.coordsText}>
+                  {stop.coords.lat.toFixed(2)}, {stop.coords.lng.toFixed(2)}
+                </Text>
+              )}
             </View>
           </View>
         ))}
@@ -93,7 +84,10 @@ function WebMapFallback({ stops, driverLocation }: { stops: RouteStop[]; driverL
       {driverLocation && (
         <View style={styles.driverIndicator}>
           <View style={styles.driverPulse} />
-          <Text style={styles.driverIndicatorText}>{driverLocation.driverName} is on the road</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.driverIndicatorName}>{driverLocation.driverName}</Text>
+            <Text style={styles.driverIndicatorStatus}>Currently on route</Text>
+          </View>
         </View>
       )}
       <View style={styles.webMapLegend}>
@@ -116,141 +110,26 @@ function WebMapFallback({ stops, driverLocation }: { stops: RouteStop[]; driverL
           </View>
         )}
       </View>
-    </View>
-  );
-}
-
-export default function RouteMap({ stops, driverLocation, compact = false, interactive = false }: RouteMapProps) {
-  const mapRef = useRef<any>(null);
-  const mapMarkers = stops.filter((s) => s.coords);
-
-  if (Platform.OS === "web" || !MapView) {
-    return <WebMapFallback stops={stops} driverLocation={driverLocation} />;
-  }
-
-  if (mapMarkers.length < 2) {
-    return <WebMapFallback stops={stops} driverLocation={driverLocation} />;
-  }
-
-  const allCoords = [
-    ...mapMarkers.map((s) => ({ latitude: s.coords!.lat, longitude: s.coords!.lng })),
-    ...(driverLocation ? [{ latitude: driverLocation.lat, longitude: driverLocation.lng }] : []),
-  ];
-
-  const polylineCoords = mapMarkers.map((s) => ({
-    latitude: s.coords!.lat,
-    longitude: s.coords!.lng,
-  }));
-
-  const fitMap = () => {
-    if (mapRef.current && allCoords.length >= 2) {
-      mapRef.current.fitToCoordinates(allCoords, {
-        edgePadding: { top: 60, right: 40, bottom: 60, left: 40 },
-        animated: true,
-      });
-    }
-  };
-
-  const initialRegion = {
-    latitude: allCoords.reduce((sum, c) => sum + c.latitude, 0) / allCoords.length,
-    longitude: allCoords.reduce((sum, c) => sum + c.longitude, 0) / allCoords.length,
-    latitudeDelta: 0.5,
-    longitudeDelta: 0.5,
-  };
-
-  return (
-    <View style={[styles.mapContainer, compact && styles.mapCompact, interactive && styles.mapInteractive]}>
-      <MapView
-        ref={mapRef}
-        style={StyleSheet.absoluteFillObject}
-        initialRegion={initialRegion}
-        onLayout={fitMap}
-        scrollEnabled={interactive}
-        zoomEnabled={interactive}
-        pitchEnabled={false}
-        rotateEnabled={false}
-        customMapStyle={darkMapStyle}
-      >
-        {mapMarkers.map((stop, i) => (
-          <Marker
-            key={`stop-${i}`}
-            coordinate={{ latitude: stop.coords!.lat, longitude: stop.coords!.lng }}
-            title={stop.name}
-            description={getStopLabel(stop.type)}
-            pinColor={getMarkerColor(stop.type)}
-          />
-        ))}
-
-        {driverLocation && (
-          <Marker
-            coordinate={{ latitude: driverLocation.lat, longitude: driverLocation.lng }}
-            title={driverLocation.driverName}
-            description="Driver"
-            pinColor="#22D3EE"
-          />
-        )}
-
-        <Polyline
-          coordinates={polylineCoords}
-          strokeColor={Colors.primary}
-          strokeWidth={3}
-          lineDashPattern={[8, 4]}
-        />
-      </MapView>
-
       {!interactive && (
-        <View style={styles.mapOverlayLabel}>
-          <Text style={styles.mapOverlayText}>Tap to expand</Text>
+        <View style={styles.tapHint}>
+          <Text style={styles.tapHintText}>Tap to expand map</Text>
         </View>
       )}
     </View>
   );
 }
 
-const darkMapStyle = [
-  { elementType: "geometry", stylers: [{ color: "#1d1d1d" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#8a8a8a" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#1d1d1d" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#2c2c2c" }] },
-  { featureType: "road", elementType: "labels.text.fill", stylers: [{ color: "#7a7a7a" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#0e0e0e" }] },
-  { featureType: "poi", elementType: "labels", stylers: [{ visibility: "off" }] },
-  { featureType: "transit", elementType: "labels", stylers: [{ visibility: "off" }] },
-];
-
 const styles = StyleSheet.create({
-  mapContainer: {
-    height: 200,
-    borderRadius: 16,
-    overflow: "hidden",
-    backgroundColor: Colors.surface,
-  },
-  mapCompact: {
-    height: 160,
-  },
-  mapInteractive: {
-    height: "100%" as any,
-    borderRadius: 0,
-  },
-  mapOverlayLabel: {
-    position: "absolute",
-    bottom: 12,
-    alignSelf: "center",
-    backgroundColor: "rgba(0,0,0,0.7)",
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  mapOverlayText: {
-    fontSize: 12,
-    fontFamily: "Outfit_500Medium",
-    color: Colors.text,
-  },
   webMap: {
     borderRadius: 16,
     backgroundColor: Colors.surface,
     padding: 16,
     gap: 12,
+  },
+  webMapInteractive: {
+    flex: 1,
+    borderRadius: 0,
+    padding: 20,
   },
   webMapRoute: {
     gap: 0,
@@ -270,7 +149,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    paddingVertical: 6,
+    paddingVertical: 8,
   },
   webMapDot: {
     width: 16,
@@ -289,26 +168,36 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_400Regular",
     color: Colors.textMuted,
   },
+  coordsText: {
+    fontSize: 10,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textMuted,
+  },
   driverIndicator: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    backgroundColor: "rgba(34, 211, 238, 0.1)",
+    gap: 12,
+    backgroundColor: "rgba(34, 211, 238, 0.08)",
     borderRadius: 12,
-    padding: 12,
+    padding: 14,
     borderWidth: 1,
     borderColor: "rgba(34, 211, 238, 0.2)",
   },
   driverPulse: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
     backgroundColor: "#22D3EE",
   },
-  driverIndicatorText: {
+  driverIndicatorName: {
     fontSize: 13,
-    fontFamily: "Outfit_500Medium",
+    fontFamily: "Outfit_600SemiBold",
     color: "#22D3EE",
+  },
+  driverIndicatorStatus: {
+    fontSize: 11,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textMuted,
   },
   webMapLegend: {
     flexDirection: "row",
@@ -332,5 +221,14 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: "Outfit_400Regular",
     color: Colors.textMuted,
+  },
+  tapHint: {
+    alignItems: "center",
+    paddingTop: 4,
+  },
+  tapHintText: {
+    fontSize: 12,
+    fontFamily: "Outfit_500Medium",
+    color: Colors.primary,
   },
 });

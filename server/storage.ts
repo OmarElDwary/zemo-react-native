@@ -39,6 +39,7 @@ export interface Trip {
     segmentTo: string;
   }>;
   scheduleType: "now" | "scheduled" | "draft" | "recurring";
+  recurringDays?: string[];
   scheduleDate: string;
   scheduleTime: string;
   endTime: string;
@@ -112,8 +113,9 @@ export class MemStorage implements IStorage {
       ],
       vehicles: [{ id: "v1", name: "Toyota HiAce", seats: 12 }],
       driverAssignments: [{ id: "da1", driverPhone: "01155556666", driverFirstName: "Ahmed", driverLastName: "Hassan", vehicleId: "v1", segmentFrom: "Downtown Station", segmentTo: "Sunset Beach Resort" }],
-      scheduleType: "scheduled",
-      scheduleDate: "2026-02-14",
+      scheduleType: "recurring",
+      recurringDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+      scheduleDate: "",
       scheduleTime: "08:00 AM",
       endTime: "",
       returnTime: "06:00 PM",
@@ -137,6 +139,7 @@ export class MemStorage implements IStorage {
       vehicles: [{ id: "v2", name: "Mercedes Sprinter", seats: 15 }],
       driverAssignments: [{ id: "da2", driverPhone: "01177778888", driverFirstName: "Omar", driverLastName: "Khalil", vehicleId: "v2", segmentFrom: "City Center Mall", segmentTo: "Tech Park Campus" }],
       scheduleType: "recurring",
+      recurringDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
       scheduleDate: "",
       scheduleTime: "07:30 AM",
       endTime: "",
@@ -162,8 +165,9 @@ export class MemStorage implements IStorage {
       ],
       vehicles: [{ id: "v3", name: "Ford Transit", seats: 8 }],
       driverAssignments: [{ id: "da3", driverPhone: userPhone, driverFirstName: "John", driverLastName: "Doe", vehicleId: "v3", segmentFrom: "Hotel Grand Plaza", segmentTo: "International Airport" }],
-      scheduleType: "scheduled",
-      scheduleDate: "2026-02-12",
+      scheduleType: "recurring",
+      recurringDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+      scheduleDate: "",
       scheduleTime: "05:00 AM",
       endTime: "",
       returnTime: "",

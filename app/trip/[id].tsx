@@ -263,7 +263,7 @@ export default function TripDetailScreen() {
       : trip.scheduleType === "scheduled"
         ? `${trip.scheduleDate || "Date TBD"} at ${trip.scheduleTime || "Time TBD"}`
         : trip.scheduleType === "recurring"
-          ? `Recurring at ${trip.scheduleTime || "Time TBD"}`
+          ? `Daily at ${trip.scheduleTime || "Time TBD"}`
           : "Draft";
 
   const routeStops = [

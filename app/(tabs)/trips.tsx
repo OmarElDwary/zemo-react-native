@@ -71,7 +71,7 @@ export default function TripsTab() {
     if (trip.scheduleType === "scheduled") {
       return `${trip.scheduleDate || "Date TBD"} at ${trip.scheduleTime || "Time TBD"}`;
     }
-    if (trip.scheduleType === "recurring") return `Recurring at ${trip.scheduleTime || "Time TBD"}`;
+    if (trip.scheduleType === "recurring") return `Daily at ${trip.scheduleTime || "Time TBD"}`;
     return "Draft";
   };
 

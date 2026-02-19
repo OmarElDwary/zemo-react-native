@@ -81,6 +81,7 @@ export default function CreateTripTab() {
   const [newRiderLastName, setNewRiderLastName] = useState("");
   const [newRiderPhone, setNewRiderPhone] = useState("");
 
+  const [vehicleMode, setVehicleMode] = useState<"my" | "driver" | null>(null);
   const [selectedVehicles, setSelectedVehicles] = useState<string[]>([]);
   const [driverAssignments, setDriverAssignments] = useState<DriverAssignment[]>([]);
   const [expandedDriver, setExpandedDriver] = useState<string | null>(null);
@@ -240,13 +241,16 @@ export default function CreateTripTab() {
   const handleCreate = async () => {
     setIsCreating(true);
     try {
-      const vehicles = SAVED_VEHICLES.filter((v) => selectedVehicles.includes(v.id));
+      const vehicles = vehicleMode === "my"
+        ? SAVED_VEHICLES.filter((v) => selectedVehicles.includes(v.id))
+        : [];
       const tripData = {
         name: tripName || "Unnamed Trip",
         type: tripType || "one-way",
         pickupHub,
         dropoffHub,
         stopPoints,
+        vehicleMode,
         vehicles: vehicles.map((v) => ({ id: v.id, name: v.name, seats: Number(v.seats) })),
         driverAssignments,
         scheduleType: scheduleType || "draft",
@@ -282,6 +286,7 @@ export default function CreateTripTab() {
     setNewRiderFirstName("");
     setNewRiderLastName("");
     setNewRiderPhone("");
+    setVehicleMode(null);
     setSelectedVehicles([]);
     setDriverAssignments([]);
     setExpandedDriver(null);
@@ -304,8 +309,8 @@ export default function CreateTripTab() {
     if (step === 2) return pickupHub.trim().length > 0;
     if (step === 3) return dropoffHub.trim().length > 0;
     if (step === 4) return true;
-    if (step === 5) return selectedVehicles.length > 0;
-    if (step === 6) return driverAssignments.length > 0 && driverAssignments.every((a) => a.vehicleId);
+    if (step === 5) return vehicleMode !== null && (vehicleMode === "driver" || selectedVehicles.length > 0);
+    if (step === 6) return driverAssignments.length > 0 && (vehicleMode === "driver" || driverAssignments.every((a) => a.vehicleId));
     if (step === 7) return scheduleType !== null;
     return true;
   };
@@ -578,44 +583,89 @@ export default function CreateTripTab() {
     <View style={styles.stepContent}>
       <View style={styles.stepHeader}>
         <Text style={styles.stepTitle}>Vehicles</Text>
-        <Text style={styles.stepSubtitle}>Select one or more vehicles for this trip</Text>
+        <Text style={styles.stepSubtitle}>Who will provide the vehicle for this trip?</Text>
       </View>
-      <View style={styles.selectList}>
-        {SAVED_VEHICLES.map((v) => {
-          const selected = selectedVehicles.includes(v.id);
-          return (
-            <Pressable
-              key={v.id}
-              onPress={() => toggleVehicle(v.id)}
-              style={[styles.selectCard, selected && styles.selectCardActive]}
-            >
-              <View style={styles.selectIconWrap}>
-                <Feather name="truck" size={20} color={Colors.primary} />
-              </View>
-              <View style={styles.selectInfo}>
-                <Text style={styles.selectName}>{v.name}</Text>
-                <Text style={styles.selectMeta}>{v.plateLetters} | {v.plateNumbers} - {v.seats} seats</Text>
-              </View>
-              <View style={[styles.checkbox, selected && styles.checkboxActive]}>
-                {selected && <Feather name="check" size={14} color={Colors.black} />}
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
-      <Pressable
-        style={styles.addNewLink}
-        onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
-      >
-        <Feather name="plus" size={14} color={Colors.primary} />
-        <Text style={styles.addNewText}>Add new vehicle</Text>
-      </Pressable>
 
-      {selectedVehicles.length > 1 && (
-        <View style={styles.infoNote}>
+      <View style={styles.vehicleModeRow}>
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            setVehicleMode("my");
+          }}
+          style={[styles.vehicleModeCard, vehicleMode === "my" && styles.vehicleModeCardActive]}
+        >
+          <View style={[styles.vehicleModeIcon, vehicleMode === "my" && styles.vehicleModeIconActive]}>
+            <Feather name="user" size={22} color={vehicleMode === "my" ? Colors.black : Colors.primary} />
+          </View>
+          <Text style={[styles.vehicleModeTitle, vehicleMode === "my" && styles.vehicleModeTitleActive]}>My Vehicle</Text>
+          <Text style={styles.vehicleModeDesc}>Use a vehicle from your account</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            setVehicleMode("driver");
+            setSelectedVehicles([]);
+          }}
+          style={[styles.vehicleModeCard, vehicleMode === "driver" && styles.vehicleModeCardActive]}
+        >
+          <View style={[styles.vehicleModeIcon, vehicleMode === "driver" && styles.vehicleModeIconActive]}>
+            <Feather name="truck" size={22} color={vehicleMode === "driver" ? Colors.black : Colors.primary} />
+          </View>
+          <Text style={[styles.vehicleModeTitle, vehicleMode === "driver" && styles.vehicleModeTitleActive]}>Driver's Vehicle</Text>
+          <Text style={styles.vehicleModeDesc}>Driver provides their own vehicle</Text>
+        </Pressable>
+      </View>
+
+      {vehicleMode === "my" && (
+        <>
+          <Text style={[styles.fieldLabel, { marginTop: 20 }]}>SELECT VEHICLE</Text>
+          <View style={styles.selectList}>
+            {SAVED_VEHICLES.map((v) => {
+              const selected = selectedVehicles.includes(v.id);
+              return (
+                <Pressable
+                  key={v.id}
+                  onPress={() => toggleVehicle(v.id)}
+                  style={[styles.selectCard, selected && styles.selectCardActive]}
+                >
+                  <View style={styles.selectIconWrap}>
+                    <Feather name="truck" size={20} color={Colors.primary} />
+                  </View>
+                  <View style={styles.selectInfo}>
+                    <Text style={styles.selectName}>{v.name}</Text>
+                    <Text style={styles.selectMeta}>{v.plateLetters} | {v.plateNumbers} - {v.seats} seats</Text>
+                  </View>
+                  <View style={[styles.checkbox, selected && styles.checkboxActive]}>
+                    {selected && <Feather name="check" size={14} color={Colors.black} />}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Pressable
+            style={styles.addNewLink}
+            onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+          >
+            <Feather name="plus" size={14} color={Colors.primary} />
+            <Text style={styles.addNewText}>Add new vehicle</Text>
+          </Pressable>
+
+          {selectedVehicles.length > 1 && (
+            <View style={styles.infoNote}>
+              <Feather name="info" size={16} color={Colors.primary} />
+              <Text style={styles.infoNoteText}>
+                Multiple vehicles selected. You'll assign each driver to a specific vehicle in the next step.
+              </Text>
+            </View>
+          )}
+        </>
+      )}
+
+      {vehicleMode === "driver" && (
+        <View style={[styles.infoNote, { marginTop: 20 }]}>
           <Feather name="info" size={16} color={Colors.primary} />
           <Text style={styles.infoNoteText}>
-            Multiple vehicles selected. You'll assign each driver to a specific vehicle in the next step.
+            Each driver must have a vehicle assigned to their account before they can accept the trip invite.
           </Text>
         </View>
       )}
@@ -631,8 +681,9 @@ export default function CreateTripTab() {
         <View style={styles.stepHeader}>
           <Text style={styles.stepTitle}>Assign Drivers</Text>
           <Text style={styles.stepSubtitle}>
-            Enter each driver's phone number, then assign a vehicle
-            {allRoutePoints.length > 2 ? " and route segment" : ""}
+            {vehicleMode === "driver"
+              ? `Enter each driver's phone number${allRoutePoints.length > 2 ? " and assign route segment" : ""}. Driver must have a vehicle on their account to accept.`
+              : `Enter each driver's phone number, then assign a vehicle${allRoutePoints.length > 2 ? " and route segment" : ""}`}
           </Text>
         </View>
 
@@ -694,9 +745,17 @@ export default function CreateTripTab() {
                       ) : (
                         <Text style={styles.selectName}>{assignment.driverPhone}</Text>
                       )}
-                      {assignedVehicle && !isExpanded && (
+                      {!isExpanded && vehicleMode === "my" && assignedVehicle && (
                         <Text style={styles.assignmentPreview}>
                           {assignedVehicle.name}
+                          {assignment.segmentFrom && assignment.segmentTo
+                            ? ` | ${assignment.segmentFrom} \u2192 ${assignment.segmentTo}`
+                            : ""}
+                        </Text>
+                      )}
+                      {!isExpanded && vehicleMode === "driver" && (
+                        <Text style={styles.assignmentPreview}>
+                          Driver's vehicle
                           {assignment.segmentFrom && assignment.segmentTo
                             ? ` | ${assignment.segmentFrom} \u2192 ${assignment.segmentTo}`
                             : ""}
@@ -728,6 +787,7 @@ export default function CreateTripTab() {
 
                   {isExpanded && (
                     <View style={styles.assignmentPanel}>
+                      {vehicleMode === "my" && (
                       <View style={styles.assignmentField}>
                         <Text style={styles.assignmentLabel}>ASSIGNED VEHICLE</Text>
                         <View style={styles.assignmentChips}>
@@ -760,6 +820,14 @@ export default function CreateTripTab() {
                           ))}
                         </View>
                       </View>
+                      )}
+
+                      {vehicleMode === "driver" && (
+                        <View style={styles.infoNote}>
+                          <Feather name="truck" size={14} color={Colors.primary} />
+                          <Text style={styles.infoNoteText}>Vehicle will be provided by the driver</Text>
+                        </View>
+                      )}
 
                       {(allRoutePoints.length > 2 || tripType === "round-trip") && (
                         <View style={styles.assignmentField}>
@@ -1190,9 +1258,13 @@ export default function CreateTripTab() {
 
           <View style={styles.reviewSection}>
             <Text style={styles.reviewLabel}>VEHICLES</Text>
-            {vehicles.map((v) => (
-              <Text key={v.id} style={styles.reviewValue}>{v.name} ({v.seats} seats)</Text>
-            ))}
+            {vehicleMode === "driver" ? (
+              <Text style={styles.reviewValue}>Provided by driver(s)</Text>
+            ) : (
+              vehicles.map((v) => (
+                <Text key={v.id} style={styles.reviewValue}>{v.name} ({v.seats} seats)</Text>
+              ))
+            )}
           </View>
 
           <View style={styles.reviewDivider} />
@@ -1211,14 +1283,21 @@ export default function CreateTripTab() {
                   ) : (
                     <Text style={styles.reviewValue}>{assignment.driverPhone}</Text>
                   )}
-                  {vehicle && (
+                  {vehicleMode === "my" && vehicle ? (
                     <Text style={styles.reviewMeta}>
                       {vehicle.name}
                       {assignment.segmentFrom && assignment.segmentTo
                         ? ` | ${assignment.segmentFrom} \u2192 ${assignment.segmentTo}`
                         : ""}
                     </Text>
-                  )}
+                  ) : vehicleMode === "driver" ? (
+                    <Text style={styles.reviewMeta}>
+                      Driver's vehicle
+                      {assignment.segmentFrom && assignment.segmentTo
+                        ? ` | ${assignment.segmentFrom} \u2192 ${assignment.segmentTo}`
+                        : ""}
+                    </Text>
+                  ) : null}
                 </View>
               );
             })}
@@ -1453,6 +1532,15 @@ const styles = StyleSheet.create({
   addStopBtnDisabled: { opacity: 0.4 },
   emptyStopsCard: { flexDirection: "row", alignItems: "flex-start", gap: 10, backgroundColor: "rgba(255, 107, 53, 0.08)", borderRadius: 12, padding: 14 },
   emptyStopsText: { flex: 1, fontSize: 13, fontFamily: "Outfit_400Regular", color: Colors.textSecondary, lineHeight: 19 },
+
+  vehicleModeRow: { flexDirection: "row", gap: 12 },
+  vehicleModeCard: { flex: 1, backgroundColor: Colors.surface, borderRadius: 16, padding: 20, alignItems: "center", gap: 10, borderWidth: 1.5, borderColor: "transparent" },
+  vehicleModeCardActive: { borderColor: Colors.primary, backgroundColor: "rgba(255, 107, 53, 0.06)" },
+  vehicleModeIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: "rgba(255, 107, 53, 0.1)", alignItems: "center", justifyContent: "center" },
+  vehicleModeIconActive: { backgroundColor: Colors.primary },
+  vehicleModeTitle: { fontSize: 14, fontFamily: "Outfit_600SemiBold", color: Colors.textSecondary, textAlign: "center" },
+  vehicleModeTitleActive: { color: Colors.text },
+  vehicleModeDesc: { fontSize: 11, fontFamily: "Outfit_400Regular", color: Colors.textMuted, textAlign: "center", lineHeight: 16 },
 
   selectList: { gap: 10 },
   selectCard: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.surface, borderRadius: 14, padding: 16, gap: 14, borderWidth: 1.5, borderColor: "transparent" },

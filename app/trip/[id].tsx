@@ -372,16 +372,41 @@ export default function TripDetailScreen() {
     reactivateCodeMutation.mutate();
   };
 
+  const [organizerSkippedTomorrow, setOrganizerSkippedTomorrow] = useState(false);
+
   const handleSkipTomorrow = () => {
     setOptionsMenuVisible(false);
     if (Platform.OS === "web") {
-      if (confirm("Skip tomorrow's trip occurrence?")) {
+      if (confirm("Cancel the entire trip for tomorrow? All riders will be notified.")) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
     } else {
-      Alert.alert("Skip Tomorrow", "Skip tomorrow's trip occurrence?", [
+      Alert.alert("Cancel Trip Tomorrow", "Cancel the entire trip for tomorrow? All riders will be notified.", [
+        { text: "Keep", style: "cancel" },
+        { text: "Cancel It", style: "destructive", onPress: () => {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        }},
+      ]);
+    }
+  };
+
+  const handleSkipMeTomorrow = () => {
+    setOptionsMenuVisible(false);
+    if (organizerSkippedTomorrow) {
+      setOrganizerSkippedTomorrow(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      return;
+    }
+    if (Platform.OS === "web") {
+      if (confirm("Skip tomorrow for yourself? The trip will continue without you.")) {
+        setOrganizerSkippedTomorrow(true);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+    } else {
+      Alert.alert("Skip Tomorrow (Me)", "Skip tomorrow for yourself? The trip will continue without you.", [
         { text: "Cancel", style: "cancel" },
-        { text: "Skip", onPress: () => {
+        { text: "Skip Me", onPress: () => {
+          setOrganizerSkippedTomorrow(true);
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }},
       ]);
@@ -494,6 +519,24 @@ export default function TripDetailScreen() {
             </View>
           </View>
         </View>
+
+        {organizerSkippedTomorrow && (
+          <Pressable
+            onPress={handleSkipMeTomorrow}
+            style={styles.skipBanner}
+          >
+            <View style={styles.skipBannerLeft}>
+              <Feather name="alert-circle" size={18} color={Colors.warning} />
+              <View>
+                <Text style={styles.skipBannerTitle}>You're skipping tomorrow</Text>
+                <Text style={styles.skipBannerSub}>Trip continues without you</Text>
+              </View>
+            </View>
+            <View style={styles.skipBannerAction}>
+              <Text style={styles.skipBannerActionText}>Undo</Text>
+            </View>
+          </Pressable>
+        )}
 
         <View style={styles.summaryCards}>
           <View style={styles.summaryCard}>
@@ -816,13 +859,24 @@ export default function TripDetailScreen() {
             </Pressable>
 
             {trip.scheduleType === "recurring" && (
-              <Pressable
-                onPress={handleSkipTomorrow}
-                style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
-              >
-                <Feather name="skip-forward" size={18} color={Colors.warning} />
-                <Text style={[styles.optionText, { color: Colors.warning }]}>Skip Tomorrow</Text>
-              </Pressable>
+              <>
+                <Pressable
+                  onPress={handleSkipMeTomorrow}
+                  style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
+                >
+                  <Feather name={organizerSkippedTomorrow ? "user-check" : "user-x"} size={18} color={organizerSkippedTomorrow ? Colors.success : Colors.primary} />
+                  <Text style={[styles.optionText, { color: organizerSkippedTomorrow ? Colors.success : Colors.primary }]}>
+                    {organizerSkippedTomorrow ? "Rejoin Tomorrow" : "I'm Not Riding Tomorrow"}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleSkipTomorrow}
+                  style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
+                >
+                  <Feather name="skip-forward" size={18} color={Colors.warning} />
+                  <Text style={[styles.optionText, { color: Colors.warning }]}>Cancel Trip Tomorrow</Text>
+                </Pressable>
+              </>
             )}
 
             {trip.joinCode ? (
@@ -1772,5 +1826,44 @@ const styles = StyleSheet.create({
   },
   vehiclePickerTextActive: {
     color: Colors.primary,
+  },
+  skipBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "rgba(255, 186, 8, 0.1)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 186, 8, 0.3)",
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 16,
+  },
+  skipBannerLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    flex: 1,
+  },
+  skipBannerTitle: {
+    fontSize: 14,
+    fontFamily: "Outfit_600SemiBold",
+    color: Colors.warning,
+  },
+  skipBannerSub: {
+    fontSize: 12,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textMuted,
+    marginTop: 1,
+  },
+  skipBannerAction: {
+    backgroundColor: "rgba(255, 186, 8, 0.2)",
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  skipBannerActionText: {
+    fontSize: 13,
+    fontFamily: "Outfit_600SemiBold",
+    color: Colors.warning,
   },
 });

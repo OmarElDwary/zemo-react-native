@@ -95,6 +95,18 @@ export default function TripDetailScreen() {
   const [editVehicleName, setEditVehicleName] = useState("");
   const [editVehicleSeats, setEditVehicleSeats] = useState("");
 
+  const [addDriverModal, setAddDriverModal] = useState(false);
+  const [addFirstName, setAddFirstName] = useState("");
+  const [addLastName, setAddLastName] = useState("");
+  const [addPhone, setAddPhone] = useState("");
+  const [addVehicleId, setAddVehicleId] = useState("");
+  const [addSegmentFrom, setAddSegmentFrom] = useState("");
+  const [addSegmentTo, setAddSegmentTo] = useState("");
+
+  const [addVehicleModal, setAddVehicleModal] = useState(false);
+  const [addVehicleName, setAddVehicleName] = useState("");
+  const [addVehicleSeats, setAddVehicleSeats] = useState("");
+
   const { data: trip, isLoading } = useQuery<TripDetail>({
     queryKey: ["/api/trips", id],
   });
@@ -142,6 +154,94 @@ export default function TripDetailScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setEditDriverModal(false);
       setEditingDriver(null);
+    },
+  });
+
+  const deleteTripMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", `/api/trips/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      router.replace("/(tabs)/trips");
+    },
+  });
+
+  const removeDriverMutation = useMutation({
+    mutationFn: async (assignmentId: string) => {
+      await apiRequest("POST", `/api/trips/${id}/kick-driver`, { assignmentId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    },
+  });
+
+  const removeVehicleMutation = useMutation({
+    mutationFn: async (vehicleId: string) => {
+      await apiRequest("POST", `/api/trips/${id}/remove-vehicle`, { vehicleId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    },
+  });
+
+  const addDriverMutation = useMutation({
+    mutationFn: async (data: { driverFirstName: string; driverLastName: string; driverPhone: string; vehicleId: string; segmentFrom: string; segmentTo: string }) => {
+      await apiRequest("POST", `/api/trips/${id}/add-driver`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setAddDriverModal(false);
+      setAddFirstName("");
+      setAddLastName("");
+      setAddPhone("");
+      setAddVehicleId("");
+      setAddSegmentFrom("");
+      setAddSegmentTo("");
+    },
+  });
+
+  const addVehicleMutation = useMutation({
+    mutationFn: async (data: { name: string; seats: number }) => {
+      await apiRequest("POST", `/api/trips/${id}/add-vehicle`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setAddVehicleModal(false);
+      setAddVehicleName("");
+      setAddVehicleSeats("");
+    },
+  });
+
+  const deactivateCodeMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", `/api/trips/${id}/deactivate-join-code`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    },
+  });
+
+  const reactivateCodeMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", `/api/trips/${id}/reactivate-join-code`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
   });
 
@@ -198,16 +298,78 @@ export default function TripDetailScreen() {
     setOptionsMenuVisible(false);
     if (Platform.OS === "web") {
       if (confirm("Are you sure you want to delete this trip? This cannot be undone.")) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        deleteTripMutation.mutate();
       }
     } else {
       Alert.alert("Delete Trip", "Are you sure you want to delete this trip? This cannot be undone.", [
         { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive", onPress: () => {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        }},
+        { text: "Delete", style: "destructive", onPress: () => deleteTripMutation.mutate() },
       ]);
     }
+  };
+
+  const handleRemoveDriver = (da: TripDetail["driverAssignments"][0]) => {
+    const name = `${da.driverFirstName} ${da.driverLastName}`.trim() || "this driver";
+    if (Platform.OS === "web") {
+      if (confirm(`Remove ${name} from the trip?`)) {
+        removeDriverMutation.mutate(da.id);
+      }
+    } else {
+      Alert.alert("Remove Driver", `Remove ${name} from the trip?`, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Remove", style: "destructive", onPress: () => removeDriverMutation.mutate(da.id) },
+      ]);
+    }
+  };
+
+  const handleRemoveVehicle = (vehicle: TripDetail["vehicles"][0]) => {
+    if (Platform.OS === "web") {
+      if (confirm(`Remove ${vehicle.name} from the trip?`)) {
+        removeVehicleMutation.mutate(vehicle.id);
+      }
+    } else {
+      Alert.alert("Remove Vehicle", `Remove ${vehicle.name} from the trip?`, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Remove", style: "destructive", onPress: () => removeVehicleMutation.mutate(vehicle.id) },
+      ]);
+    }
+  };
+
+  const handleAddDriver = () => {
+    addDriverMutation.mutate({
+      driverFirstName: addFirstName,
+      driverLastName: addLastName,
+      driverPhone: addPhone,
+      vehicleId: addVehicleId,
+      segmentFrom: addSegmentFrom,
+      segmentTo: addSegmentTo,
+    });
+  };
+
+  const handleAddVehicle = () => {
+    addVehicleMutation.mutate({
+      name: addVehicleName,
+      seats: parseInt(addVehicleSeats) || 0,
+    });
+  };
+
+  const handleDeactivateJoinCode = () => {
+    setOptionsMenuVisible(false);
+    if (Platform.OS === "web") {
+      if (confirm("Deactivate the join code? No new riders will be able to join.")) {
+        deactivateCodeMutation.mutate();
+      }
+    } else {
+      Alert.alert("Deactivate Join Code", "No new riders will be able to join. You can reactivate later.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Deactivate", style: "destructive", onPress: () => deactivateCodeMutation.mutate() },
+      ]);
+    }
+  };
+
+  const handleReactivateJoinCode = () => {
+    setOptionsMenuVisible(false);
+    reactivateCodeMutation.mutate();
   };
 
   const handleSkipTomorrow = () => {
@@ -350,13 +512,43 @@ export default function TripDetailScreen() {
 
         <View style={styles.joinCodeSection}>
           <View style={styles.joinCodeCard}>
-            <View style={styles.joinCodeLeft}>
-              <Text style={styles.joinCodeLabel}>JOIN CODE</Text>
-              <Text style={styles.joinCodeValue}>{trip.joinCode}</Text>
-            </View>
-            <Pressable onPress={handleShare} style={({ pressed }) => [styles.shareBtn, pressed && styles.btnPressed]}>
-              <Feather name="share-2" size={16} color={Colors.primary} />
-            </Pressable>
+            {trip.joinCode ? (
+              <>
+                <View style={styles.joinCodeLeft}>
+                  <Text style={styles.joinCodeLabel}>JOIN CODE</Text>
+                  <Text style={styles.joinCodeValue}>{trip.joinCode}</Text>
+                </View>
+                <View style={styles.joinCodeActions}>
+                  {isOrganizer && (
+                    <Pressable
+                      onPress={handleDeactivateJoinCode}
+                      style={styles.joinCodeIconBtn}
+                      hitSlop={8}
+                    >
+                      <Feather name="lock" size={16} color={Colors.warning} />
+                    </Pressable>
+                  )}
+                  <Pressable onPress={handleShare} style={({ pressed }) => [styles.shareBtn, pressed && styles.btnPressed]}>
+                    <Feather name="share-2" size={16} color={Colors.primary} />
+                  </Pressable>
+                </View>
+              </>
+            ) : (
+              <>
+                <View style={styles.joinCodeLeft}>
+                  <Text style={styles.joinCodeLabel}>STATUS</Text>
+                  <Text style={[styles.joinCodeValue, { color: Colors.success, letterSpacing: 1 }]}>FULLY LOADED</Text>
+                </View>
+                {isOrganizer && (
+                  <Pressable
+                    onPress={handleReactivateJoinCode}
+                    style={({ pressed }) => [styles.shareBtn, pressed && styles.btnPressed]}
+                  >
+                    <Feather name="unlock" size={16} color={Colors.primary} />
+                  </Pressable>
+                )}
+              </>
+            )}
           </View>
         </View>
 
@@ -365,19 +557,35 @@ export default function TripDetailScreen() {
           <RouteMap stops={routeStops} />
         </View>
 
-        {trip.vehicles.length > 0 && (
-          <View style={styles.section}>
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Vehicles</Text>
-            {trip.vehicles.map((vehicle, i) => (
-              <View key={vehicle.id} style={styles.vehicleCard}>
-                <View style={styles.vehicleAvatar}>
-                  <MaterialCommunityIcons name="car" size={20} color={Colors.primary} />
-                </View>
-                <View style={styles.vehicleInfo}>
-                  <Text style={styles.vehicleName}>{vehicle.name}</Text>
-                  <Text style={styles.vehicleSeats}>{vehicle.seats} seats</Text>
-                </View>
-                {isOrganizer && (
+            {isOrganizer && (
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setAddVehicleName("");
+                  setAddVehicleSeats("");
+                  setAddVehicleModal(true);
+                }}
+                style={styles.sectionAddBtn}
+                hitSlop={8}
+              >
+                <Feather name="plus" size={18} color={Colors.primary} />
+              </Pressable>
+            )}
+          </View>
+          {trip.vehicles.map((vehicle, i) => (
+            <View key={vehicle.id} style={styles.vehicleCard}>
+              <View style={styles.vehicleAvatar}>
+                <MaterialCommunityIcons name="car" size={20} color={Colors.primary} />
+              </View>
+              <View style={styles.vehicleInfo}>
+                <Text style={styles.vehicleName}>{vehicle.name}</Text>
+                <Text style={styles.vehicleSeats}>{vehicle.seats} seats</Text>
+              </View>
+              {isOrganizer && (
+                <View style={styles.cardActionRow}>
                   <Pressable
                     onPress={() => handleEditVehicle(i)}
                     style={styles.vehicleEditBtn}
@@ -385,36 +593,66 @@ export default function TripDetailScreen() {
                   >
                     <Feather name="edit-2" size={16} color={Colors.primary} />
                   </Pressable>
-                )}
-              </View>
-            ))}
-          </View>
-        )}
+                  <Pressable
+                    onPress={() => handleRemoveVehicle(vehicle)}
+                    style={styles.cardRemoveBtn}
+                    hitSlop={8}
+                  >
+                    <Feather name="trash-2" size={16} color={Colors.error} />
+                  </Pressable>
+                </View>
+              )}
+            </View>
+          ))}
+          {trip.vehicles.length === 0 && (
+            <Text style={styles.emptySubText}>No vehicles added yet</Text>
+          )}
+        </View>
 
-        {trip.driverAssignments.length > 0 && (
-          <View style={styles.section}>
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Drivers</Text>
-            {trip.driverAssignments.map((driver, i) => {
-              const vehicle = trip.vehicles.find((v) => v.id === driver.vehicleId);
-              return (
-                <View key={i} style={styles.driverCard}>
-                  <View style={styles.driverAvatar}>
-                    <Feather name="truck" size={18} color={Colors.primary} />
-                  </View>
-                  <View style={styles.driverInfo}>
-                    <Text style={styles.driverName}>
-                      {driver.driverFirstName} {driver.driverLastName}
+            {isOrganizer && (
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setAddFirstName("");
+                  setAddLastName("");
+                  setAddPhone("");
+                  setAddVehicleId("");
+                  setAddSegmentFrom("");
+                  setAddSegmentTo("");
+                  setAddDriverModal(true);
+                }}
+                style={styles.sectionAddBtn}
+                hitSlop={8}
+              >
+                <Feather name="plus" size={18} color={Colors.primary} />
+              </Pressable>
+            )}
+          </View>
+          {trip.driverAssignments.map((driver, i) => {
+            const vehicle = trip.vehicles.find((v) => v.id === driver.vehicleId);
+            return (
+              <View key={i} style={styles.driverCard}>
+                <View style={styles.driverAvatar}>
+                  <Feather name="truck" size={18} color={Colors.primary} />
+                </View>
+                <View style={styles.driverInfo}>
+                  <Text style={styles.driverName}>
+                    {driver.driverFirstName} {driver.driverLastName}
+                  </Text>
+                  <Text style={styles.driverVehicle}>
+                    {vehicle?.name || "Vehicle"} ({vehicle?.seats || 0} seats)
+                  </Text>
+                  {driver.segmentFrom && driver.segmentTo && (
+                    <Text style={styles.driverSegment}>
+                      {driver.segmentFrom} → {driver.segmentTo}
                     </Text>
-                    <Text style={styles.driverVehicle}>
-                      {vehicle?.name || "Vehicle"} ({vehicle?.seats || 0} seats)
-                    </Text>
-                    {driver.segmentFrom && driver.segmentTo && (
-                      <Text style={styles.driverSegment}>
-                        {driver.segmentFrom} → {driver.segmentTo}
-                      </Text>
-                    )}
-                  </View>
-                  {isOrganizer && (
+                  )}
+                </View>
+                {isOrganizer && (
+                  <View style={styles.cardActionRow}>
                     <Pressable
                       onPress={() => handleEditDriver(driver)}
                       style={styles.driverActionBtn}
@@ -422,12 +660,22 @@ export default function TripDetailScreen() {
                     >
                       <Feather name="edit-2" size={16} color={Colors.primary} />
                     </Pressable>
-                  )}
-                </View>
-              );
-            })}
-          </View>
-        )}
+                    <Pressable
+                      onPress={() => handleRemoveDriver(driver)}
+                      style={styles.cardRemoveBtn}
+                      hitSlop={8}
+                    >
+                      <Feather name="trash-2" size={16} color={Colors.error} />
+                    </Pressable>
+                  </View>
+                )}
+              </View>
+            );
+          })}
+          {trip.driverAssignments.length === 0 && (
+            <Text style={styles.emptySubText}>No drivers assigned yet</Text>
+          )}
+        </View>
 
         {acceptedRequests.length > 0 && (
           <View style={styles.section}>
@@ -577,6 +825,24 @@ export default function TripDetailScreen() {
               </Pressable>
             )}
 
+            {trip.joinCode ? (
+              <Pressable
+                onPress={handleDeactivateJoinCode}
+                style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
+              >
+                <Feather name="lock" size={18} color={Colors.warning} />
+                <Text style={[styles.optionText, { color: Colors.warning }]}>Deactivate Join Code</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={handleReactivateJoinCode}
+                style={({ pressed }) => [styles.optionItem, pressed && styles.optionItemPressed]}
+              >
+                <Feather name="unlock" size={18} color={Colors.success} />
+                <Text style={[styles.optionText, { color: Colors.success }]}>Reactivate Join Code</Text>
+              </Pressable>
+            )}
+
             <View style={styles.optionDivider} />
 
             <Pressable
@@ -697,6 +963,154 @@ export default function TripDetailScreen() {
                 style={({ pressed }) => [styles.modalSaveBtn, pressed && styles.btnPressed]}
               >
                 <Text style={styles.modalSaveText}>Save</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <Modal
+        visible={addDriverModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setAddDriverModal(false)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setAddDriverModal(false)}>
+          <Pressable style={styles.modalContent} onPress={() => {}}>
+            <View style={styles.modalHandle} />
+            <Text style={styles.modalTitle}>Add Driver</Text>
+
+            <Text style={styles.inputLabel}>First Name</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={addFirstName}
+              onChangeText={setAddFirstName}
+              placeholderTextColor={Colors.textMuted}
+              placeholder="First name"
+            />
+
+            <Text style={styles.inputLabel}>Last Name</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={addLastName}
+              onChangeText={setAddLastName}
+              placeholderTextColor={Colors.textMuted}
+              placeholder="Last name"
+            />
+
+            <Text style={styles.inputLabel}>Phone</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={addPhone}
+              onChangeText={setAddPhone}
+              placeholderTextColor={Colors.textMuted}
+              placeholder="Phone number"
+              keyboardType="phone-pad"
+            />
+
+            <Text style={styles.inputLabel}>Vehicle</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.vehiclePickerRow}>
+              {trip.vehicles.map((v) => (
+                <Pressable
+                  key={v.id}
+                  onPress={() => setAddVehicleId(v.id)}
+                  style={[styles.vehiclePickerItem, addVehicleId === v.id && styles.vehiclePickerItemActive]}
+                >
+                  <Text style={[styles.vehiclePickerText, addVehicleId === v.id && styles.vehiclePickerTextActive]}>
+                    {v.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            <Text style={styles.inputLabel}>Segment From</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={addSegmentFrom}
+              onChangeText={setAddSegmentFrom}
+              placeholderTextColor={Colors.textMuted}
+              placeholder="Starting point"
+            />
+
+            <Text style={styles.inputLabel}>Segment To</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={addSegmentTo}
+              onChangeText={setAddSegmentTo}
+              placeholderTextColor={Colors.textMuted}
+              placeholder="Ending point"
+            />
+
+            <View style={styles.modalActions}>
+              <Pressable
+                onPress={() => setAddDriverModal(false)}
+                style={({ pressed }) => [styles.modalCancelBtn, pressed && styles.btnPressed]}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={handleAddDriver}
+                style={({ pressed }) => [styles.modalSaveBtn, pressed && styles.btnPressed]}
+                disabled={addDriverMutation.isPending}
+              >
+                {addDriverMutation.isPending ? (
+                  <ActivityIndicator color={Colors.black} size="small" />
+                ) : (
+                  <Text style={styles.modalSaveText}>Add</Text>
+                )}
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <Modal
+        visible={addVehicleModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setAddVehicleModal(false)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setAddVehicleModal(false)}>
+          <Pressable style={styles.modalContent} onPress={() => {}}>
+            <View style={styles.modalHandle} />
+            <Text style={styles.modalTitle}>Add Vehicle</Text>
+
+            <Text style={styles.inputLabel}>Vehicle Name</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={addVehicleName}
+              onChangeText={setAddVehicleName}
+              placeholderTextColor={Colors.textMuted}
+              placeholder="e.g. Toyota HiAce"
+            />
+
+            <Text style={styles.inputLabel}>Seats</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={addVehicleSeats}
+              onChangeText={setAddVehicleSeats}
+              placeholderTextColor={Colors.textMuted}
+              placeholder="Number of seats"
+              keyboardType="number-pad"
+            />
+
+            <View style={styles.modalActions}>
+              <Pressable
+                onPress={() => setAddVehicleModal(false)}
+                style={({ pressed }) => [styles.modalCancelBtn, pressed && styles.btnPressed]}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={handleAddVehicle}
+                style={({ pressed }) => [styles.modalSaveBtn, pressed && styles.btnPressed]}
+                disabled={addVehicleMutation.isPending}
+              >
+                {addVehicleMutation.isPending ? (
+                  <ActivityIndicator color={Colors.black} size="small" />
+                ) : (
+                  <Text style={styles.modalSaveText}>Add</Text>
+                )}
               </Pressable>
             </View>
           </Pressable>
@@ -1291,5 +1705,72 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: "Outfit_600SemiBold",
     color: Colors.black,
+  },
+  joinCodeActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  joinCodeIconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: "rgba(255, 186, 8, 0.1)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sectionAddBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: "rgba(255, 107, 53, 0.1)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cardActionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  cardRemoveBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: "rgba(255, 77, 77, 0.1)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptySubText: {
+    fontSize: 13,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textMuted,
+    textAlign: "center",
+    paddingVertical: 16,
+  },
+  vehiclePickerRow: {
+    flexDirection: "row",
+    maxHeight: 44,
+    marginBottom: 4,
+  },
+  vehiclePickerItem: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginRight: 8,
+  },
+  vehiclePickerItemActive: {
+    backgroundColor: "rgba(255, 107, 53, 0.15)",
+    borderColor: Colors.primary,
+  },
+  vehiclePickerText: {
+    fontSize: 14,
+    fontFamily: "Outfit_500Medium",
+    color: Colors.textMuted,
+  },
+  vehiclePickerTextActive: {
+    color: Colors.primary,
   },
 });

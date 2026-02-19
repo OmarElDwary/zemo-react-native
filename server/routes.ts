@@ -157,6 +157,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ success: true });
   });
 
+  app.delete("/api/trips/:id", async (req, res) => {
+    const deleted = await storage.deleteTrip(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: "Trip not found" });
+    }
+    res.json({ success: true });
+  });
+
+  app.post("/api/trips/:id/remove-vehicle", async (req, res) => {
+    const { vehicleId } = req.body;
+    if (!vehicleId) {
+      return res.status(400).json({ error: "vehicleId is required" });
+    }
+    const trip = await storage.removeVehicle(req.params.id, vehicleId);
+    if (!trip) {
+      return res.status(404).json({ error: "Trip or vehicle not found" });
+    }
+    res.json({ success: true });
+  });
+
+  app.post("/api/trips/:id/add-driver", async (req, res) => {
+    const { driverPhone, driverFirstName, driverLastName, vehicleId, segmentFrom, segmentTo } = req.body;
+    const trip = await storage.addDriverAssignment(req.params.id, {
+      driverPhone: driverPhone || "",
+      driverFirstName: driverFirstName || "",
+      driverLastName: driverLastName || "",
+      vehicleId: vehicleId || "",
+      segmentFrom: segmentFrom || "",
+      segmentTo: segmentTo || "",
+    });
+    if (!trip) {
+      return res.status(404).json({ error: "Trip not found" });
+    }
+    res.json({ success: true });
+  });
+
+  app.post("/api/trips/:id/add-vehicle", async (req, res) => {
+    const { name, seats } = req.body;
+    const trip = await storage.addVehicle(req.params.id, {
+      name: name || "New Vehicle",
+      seats: seats || 0,
+    });
+    if (!trip) {
+      return res.status(404).json({ error: "Trip not found" });
+    }
+    res.json({ success: true });
+  });
+
+  app.post("/api/trips/:id/deactivate-join-code", async (req, res) => {
+    const trip = await storage.updateTrip(req.params.id, { joinCode: "" });
+    if (!trip) {
+      return res.status(404).json({ error: "Trip not found" });
+    }
+    res.json({ success: true });
+  });
+
+  app.post("/api/trips/:id/reactivate-join-code", async (req, res) => {
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    let code = "";
+    for (let i = 0; i < 6; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+    const trip = await storage.updateTrip(req.params.id, { joinCode: code });
+    if (!trip) {
+      return res.status(404).json({ error: "Trip not found" });
+    }
+    res.json({ success: true, joinCode: code });
+  });
+
   app.get("/api/trips/:id", async (req, res) => {
     const trip = await storage.getTrip(req.params.id);
     if (!trip) {

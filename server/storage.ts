@@ -78,6 +78,10 @@ export interface IStorage {
   updateTrip(id: string, updates: Partial<Trip>): Promise<Trip | undefined>;
   removeDriverAssignment(tripId: string, assignmentId: string): Promise<Trip | undefined>;
   updateDriverAssignment(tripId: string, assignmentId: string, updates: Partial<Trip["driverAssignments"][0]>): Promise<Trip | undefined>;
+  deleteTrip(id: string): Promise<boolean>;
+  removeVehicle(tripId: string, vehicleId: string): Promise<Trip | undefined>;
+  addDriverAssignment(tripId: string, assignment: Omit<Trip["driverAssignments"][0], "id">): Promise<Trip | undefined>;
+  addVehicle(tripId: string, vehicle: Omit<Trip["vehicles"][0], "id">): Promise<Trip | undefined>;
   createJoinRequest(req: Omit<JoinRequest, "id" | "createdAt" | "status">): Promise<JoinRequest>;
   getJoinRequestsForTrip(tripId: string): Promise<JoinRequest[]>;
   getJoinRequestsByPhone(phone: string): Promise<JoinRequest[]>;
@@ -429,6 +433,42 @@ export class MemStorage implements IStorage {
     req.status = status;
     this.joinRequests.set(id, req);
     return req;
+  }
+
+  async deleteTrip(id: string): Promise<boolean> {
+    if (!this.trips.has(id)) return false;
+    this.trips.delete(id);
+    for (const [reqId, req] of this.joinRequests) {
+      if (req.tripId === id) this.joinRequests.delete(reqId);
+    }
+    return true;
+  }
+
+  async removeVehicle(tripId: string, vehicleId: string): Promise<Trip | undefined> {
+    const trip = this.trips.get(tripId);
+    if (!trip) return undefined;
+    trip.vehicles = trip.vehicles.filter((v) => v.id !== vehicleId);
+    trip.driverAssignments = trip.driverAssignments.filter((da) => da.vehicleId !== vehicleId);
+    this.trips.set(tripId, trip);
+    return trip;
+  }
+
+  async addDriverAssignment(tripId: string, assignment: Omit<Trip["driverAssignments"][0], "id">): Promise<Trip | undefined> {
+    const trip = this.trips.get(tripId);
+    if (!trip) return undefined;
+    const id = "da-" + Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
+    trip.driverAssignments.push({ ...assignment, id });
+    this.trips.set(tripId, trip);
+    return trip;
+  }
+
+  async addVehicle(tripId: string, vehicle: Omit<Trip["vehicles"][0], "id">): Promise<Trip | undefined> {
+    const trip = this.trips.get(tripId);
+    if (!trip) return undefined;
+    const id = "v-" + Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
+    trip.vehicles.push({ ...vehicle, id });
+    this.trips.set(tripId, trip);
+    return trip;
   }
 
   async getJoinRequest(id: string): Promise<JoinRequest | undefined> {

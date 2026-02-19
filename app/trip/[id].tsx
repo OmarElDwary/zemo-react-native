@@ -567,10 +567,6 @@ export default function TripDetailScreen() {
             <Text style={styles.summaryNum}>{acceptedRequests.length}</Text>
             <Text style={styles.summaryLabel}>Riders</Text>
           </View>
-          <View style={styles.summaryCard}>
-            <Text style={styles.summaryNum}>{totalSeats}</Text>
-            <Text style={styles.summaryLabel}>Seats</Text>
-          </View>
         </View>
 
         <View style={styles.joinCodeSection}>

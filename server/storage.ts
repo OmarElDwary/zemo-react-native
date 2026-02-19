@@ -6,6 +6,13 @@ export interface Coords {
   lng: number;
 }
 
+export interface DriverLocation {
+  lat: number;
+  lng: number;
+  driverName: string;
+  updatedAt: string;
+}
+
 export interface Trip {
   id: string;
   name: string;
@@ -14,6 +21,7 @@ export interface Trip {
   pickupHubCoords?: Coords;
   dropoffHub: string;
   dropoffHubCoords?: Coords;
+  driverLocation?: DriverLocation;
   stopPoints: Array<{
     id: string;
     name: string;
@@ -117,6 +125,7 @@ export class MemStorage implements IStorage {
       ],
       vehicles: [{ id: "v1", name: "Toyota HiAce", seats: 12 }],
       driverAssignments: [{ id: "da1", driverPhone: "01155556666", driverFirstName: "Ahmed", driverLastName: "Hassan", vehicleId: "v1", segmentFrom: "Downtown Station", segmentTo: "Sunset Beach Resort" }],
+      driverLocation: { lat: 30.0720, lng: 31.2800, driverName: "Ahmed Hassan", updatedAt: new Date().toISOString() },
       scheduleType: "recurring",
       recurringDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
       scheduleDate: "",
@@ -142,6 +151,7 @@ export class MemStorage implements IStorage {
       stopPoints: [],
       vehicles: [{ id: "v2", name: "Mercedes Sprinter", seats: 15 }],
       driverAssignments: [{ id: "da2", driverPhone: "01177778888", driverFirstName: "Omar", driverLastName: "Khalil", vehicleId: "v2", segmentFrom: "City Center Mall", segmentTo: "Tech Park Campus" }],
+      driverLocation: { lat: 30.0400, lng: 31.2300, driverName: "Omar Khalil", updatedAt: new Date().toISOString() },
       scheduleType: "recurring",
       recurringDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
       scheduleDate: "",
@@ -169,6 +179,7 @@ export class MemStorage implements IStorage {
       ],
       vehicles: [{ id: "v3", name: "Ford Transit", seats: 8 }],
       driverAssignments: [{ id: "da3", driverPhone: userPhone, driverFirstName: "John", driverLastName: "Doe", vehicleId: "v3", segmentFrom: "Hotel Grand Plaza", segmentTo: "International Airport" }],
+      driverLocation: { lat: 30.0600, lng: 31.2700, driverName: "John Doe", updatedAt: new Date().toISOString() },
       scheduleType: "recurring",
       recurringDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
       scheduleDate: "",

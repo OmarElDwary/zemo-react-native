@@ -38,6 +38,13 @@ interface Coords {
   lng: number;
 }
 
+interface DriverLocation {
+  lat: number;
+  lng: number;
+  driverName: string;
+  updatedAt: string;
+}
+
 interface TripDetail {
   id: string;
   name: string;
@@ -46,6 +53,7 @@ interface TripDetail {
   pickupHubCoords?: Coords;
   dropoffHub: string;
   dropoffHubCoords?: Coords;
+  driverLocation?: DriverLocation;
   stopPoints: Array<{
     id: string;
     name: string;
@@ -106,6 +114,7 @@ export default function TripDetailScreen() {
   const [addVehicleModal, setAddVehicleModal] = useState(false);
   const [addVehicleName, setAddVehicleName] = useState("");
   const [addVehicleSeats, setAddVehicleSeats] = useState("");
+  const [fullMapVisible, setFullMapVisible] = useState(false);
 
   const { data: trip, isLoading } = useQuery<TripDetail>({
     queryKey: ["/api/trips", id],
@@ -611,10 +620,20 @@ export default function TripDetailScreen() {
           </View>
         </View>
 
-        <View style={styles.section}>
+        <Pressable
+          style={styles.section}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            setFullMapVisible(true);
+          }}
+        >
           <Text style={styles.sectionTitle}>Route Map</Text>
-          <RouteMap stops={routeStops} />
-        </View>
+          <RouteMap
+            stops={routeStops}
+            driverLocation={trip.driverLocation}
+            compact
+          />
+        </Pressable>
 
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
@@ -857,6 +876,61 @@ export default function TripDetailScreen() {
 
         <View style={{ height: 30 }} />
       </ScrollView>
+
+      <Modal
+        visible={fullMapVisible}
+        animationType="slide"
+        onRequestClose={() => setFullMapVisible(false)}
+      >
+        <View style={[styles.fullMapContainer, { paddingTop: insets.top || webTopInset }]}>
+          <View style={styles.fullMapHeader}>
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setFullMapVisible(false);
+              }}
+              style={styles.fullMapCloseBtn}
+              hitSlop={12}
+            >
+              <Feather name="x" size={22} color={Colors.text} />
+            </Pressable>
+            <Text style={styles.fullMapTitle}>{trip?.name || "Trip Map"}</Text>
+            <View style={{ width: 44 }} />
+          </View>
+          <View style={styles.fullMapBody}>
+            <RouteMap
+              stops={routeStops}
+              driverLocation={trip?.driverLocation}
+              interactive
+            />
+          </View>
+          <View style={[styles.fullMapBottomBar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+            <View style={styles.fullMapStopsList}>
+              {routeStops.map((stop, i) => (
+                <View key={i} style={styles.fullMapStopItem}>
+                  <View style={[styles.fullMapStopDot, { backgroundColor: stop.type === "start" ? Colors.success : stop.type === "end" ? Colors.primary : "#3B82F6" }]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.fullMapStopName} numberOfLines={1}>{stop.name}</Text>
+                    <Text style={styles.fullMapStopType}>
+                      {stop.type === "start" ? "Pickup Hub" : stop.type === "end" ? "Drop-off Hub" : stop.type === "pickup" ? "Pickup Stop" : stop.type === "rest" ? "Rest Stop" : "Drop-off Stop"}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+            {trip?.driverLocation && (
+              <View style={styles.fullMapDriverBar}>
+                <View style={styles.fullMapDriverPulse} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.fullMapDriverName}>{trip.driverLocation.driverName}</Text>
+                  <Text style={styles.fullMapDriverStatus}>Currently on route</Text>
+                </View>
+                <Feather name="navigation" size={18} color="#22D3EE" />
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={optionsMenuVisible}
@@ -1886,5 +1960,91 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "Outfit_600SemiBold",
     color: Colors.warning,
+  },
+  fullMapContainer: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  fullMapHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  fullMapCloseBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: Colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fullMapTitle: {
+    fontSize: 17,
+    fontFamily: "Outfit_600SemiBold",
+    color: Colors.text,
+  },
+  fullMapBody: {
+    flex: 1,
+  },
+  fullMapBottomBar: {
+    backgroundColor: Colors.surface,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    gap: 12,
+    maxHeight: 320,
+  },
+  fullMapStopsList: {
+    gap: 4,
+  },
+  fullMapStopItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 6,
+  },
+  fullMapStopDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+  },
+  fullMapStopName: {
+    fontSize: 14,
+    fontFamily: "Outfit_600SemiBold",
+    color: Colors.text,
+  },
+  fullMapStopType: {
+    fontSize: 11,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textMuted,
+  },
+  fullMapDriverBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "rgba(34, 211, 238, 0.08)",
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: "rgba(34, 211, 238, 0.2)",
+  },
+  fullMapDriverPulse: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: "#22D3EE",
+  },
+  fullMapDriverName: {
+    fontSize: 14,
+    fontFamily: "Outfit_600SemiBold",
+    color: "#22D3EE",
+  },
+  fullMapDriverStatus: {
+    fontSize: 12,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textMuted,
   },
 });

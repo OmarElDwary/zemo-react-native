@@ -7,6 +7,7 @@ import {
   Platform,
   ScrollView,
   ActivityIndicator,
+  Alert,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
@@ -178,7 +179,10 @@ export default function JoinTripDropoffScreen() {
           </View>
 
           <Pressable
-            onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              Alert.alert("Map Selection Coming Soon", "Map selection feature will be available in a future update.", [{ text: "OK" }]);
+            }}
             style={({ pressed }) => [styles.pinOnMapCard, pressed && { opacity: 0.8 }]}
           >
             <MaterialIcons name="my-location" size={28} color={Colors.primary} />

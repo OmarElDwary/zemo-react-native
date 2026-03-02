@@ -56,6 +56,8 @@ export interface Trip {
   joinCode: string;
   organizerPhone: string;
   organizerName: string;
+  skippedDates?: string[];
+  skippedUsers?: Array<{ phone: string; date: string }>;
   status: "active" | "completed";
   createdAt: string;
 }
@@ -96,6 +98,9 @@ export interface IStorage {
   getJoinRequestsByPhone(phone: string): Promise<JoinRequest[]>;
   updateJoinRequestStatus(id: string, status: "accepted" | "rejected"): Promise<JoinRequest | undefined>;
   getJoinRequest(id: string): Promise<JoinRequest | undefined>;
+  skipTripTomorrow(tripId: string): Promise<Trip | undefined>;
+  skipMeTomorrow(tripId: string, phone: string): Promise<Trip | undefined>;
+  leaveTrip(tripId: string, phone: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -495,6 +500,54 @@ export class MemStorage implements IStorage {
 
   async getJoinRequest(id: string): Promise<JoinRequest | undefined> {
     return this.joinRequests.get(id);
+  }
+
+  async skipTripTomorrow(tripId: string): Promise<Trip | undefined> {
+    const trip = this.trips.get(tripId);
+    if (!trip) return undefined;
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const dateStr = tomorrow.toISOString().split("T")[0];
+    if (!trip.skippedDates) trip.skippedDates = [];
+    if (!trip.skippedDates.includes(dateStr)) {
+      trip.skippedDates.push(dateStr);
+    }
+    this.trips.set(tripId, trip);
+    return trip;
+  }
+
+  async skipMeTomorrow(tripId: string, phone: string): Promise<Trip | undefined> {
+    const trip = this.trips.get(tripId);
+    if (!trip) return undefined;
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const dateStr = tomorrow.toISOString().split("T")[0];
+    const normalizedPhone = phone.replace(/\D/g, "");
+    if (!trip.skippedUsers) trip.skippedUsers = [];
+    const alreadySkipped = trip.skippedUsers.some(
+      (s) => s.phone.replace(/\D/g, "") === normalizedPhone && s.date === dateStr
+    );
+    if (!alreadySkipped) {
+      trip.skippedUsers.push({ phone: normalizedPhone, date: dateStr });
+    }
+    this.trips.set(tripId, trip);
+    return trip;
+  }
+
+  async leaveTrip(tripId: string, phone: string): Promise<boolean> {
+    const normalizedPhone = phone.replace(/\D/g, "");
+    let found = false;
+    for (const [reqId, req] of this.joinRequests) {
+      if (
+        req.tripId === tripId &&
+        req.requesterPhone.replace(/\D/g, "") === normalizedPhone &&
+        req.status === "accepted"
+      ) {
+        this.joinRequests.delete(reqId);
+        found = true;
+      }
+    }
+    return found;
   }
 }
 

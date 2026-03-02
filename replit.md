@@ -39,6 +39,9 @@ Zemo is a cross-platform transportation coordination app built with Expo (React 
 - `POST /api/join-requests/:id/accept` - Accept join request
 - `POST /api/join-requests/:id/reject` - Reject join request
 - `PATCH /api/trips/:id/vehicles/:vehicleId` - Update vehicle name/seats
+- `POST /api/trips/:id/skip-tomorrow` - Skip recurring trip for tomorrow
+- `POST /api/trips/:id/skip-me-tomorrow` - Skip yourself from tomorrow's trip
+- `POST /api/trips/:id/leave` - Leave a trip (remove accepted join request)
 - `GET /api/user-stats?phone=X` - Get user stats (tripCount, driverCount, riderCount)
 - `GET /api/users/lookup-phone?phone=X` - Look up user by phone
 

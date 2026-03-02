@@ -247,6 +247,40 @@ export default function TripDetailScreen() {
     },
   });
 
+  const skipTomorrowMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", `/api/trips/${id}/skip-tomorrow`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    },
+  });
+
+  const skipMeTomorrowMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", `/api/trips/${id}/skip-me-tomorrow`, { phone: userPhone });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    },
+  });
+
+  const leaveTripMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", `/api/trips/${id}/leave`, { phone: userPhone });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      router.replace("/(tabs)/trips");
+    },
+  });
+
   const deactivateCodeMutation = useMutation({
     mutationFn: async () => {
       await apiRequest("POST", `/api/trips/${id}/deactivate-join-code`);
@@ -402,13 +436,13 @@ export default function TripDetailScreen() {
     setOptionsMenuVisible(false);
     if (Platform.OS === "web") {
       if (confirm("Cancel the entire trip for tomorrow? All riders will be notified.")) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        skipTomorrowMutation.mutate();
       }
     } else {
       Alert.alert("Cancel Trip Tomorrow", "Cancel the entire trip for tomorrow? All riders will be notified.", [
         { text: "Keep", style: "cancel" },
         { text: "Cancel It", style: "destructive", onPress: () => {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          skipTomorrowMutation.mutate();
         }},
       ]);
     }
@@ -424,14 +458,14 @@ export default function TripDetailScreen() {
     if (Platform.OS === "web") {
       if (confirm("Skip tomorrow for yourself? The trip will continue without you.")) {
         setOrganizerSkippedTomorrow(true);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        skipMeTomorrowMutation.mutate();
       }
     } else {
       Alert.alert("Skip Tomorrow (Me)", "Skip tomorrow for yourself? The trip will continue without you.", [
         { text: "Cancel", style: "cancel" },
         { text: "Skip Me", onPress: () => {
           setOrganizerSkippedTomorrow(true);
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          skipMeTomorrowMutation.mutate();
         }},
       ]);
     }
@@ -441,15 +475,13 @@ export default function TripDetailScreen() {
     setOptionsMenuVisible(false);
     if (Platform.OS === "web") {
       if (confirm("Leave this trip? You can rejoin later with the join code.")) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        router.replace("/(tabs)/trips");
+        leaveTripMutation.mutate();
       }
     } else {
       Alert.alert("Leave Trip", "Leave this trip? You can rejoin later with the join code.", [
         { text: "Cancel", style: "cancel" },
         { text: "Leave", style: "destructive", onPress: () => {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-          router.replace("/(tabs)/trips");
+          leaveTripMutation.mutate();
         }},
       ]);
     }

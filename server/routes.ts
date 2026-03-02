@@ -224,6 +224,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ success: true, joinCode: code });
   });
 
+  app.post("/api/trips/:id/skip-tomorrow", async (req, res) => {
+    const trip = await storage.skipTripTomorrow(req.params.id);
+    if (!trip) {
+      return res.status(404).json({ error: "Trip not found" });
+    }
+    res.json({ success: true });
+  });
+
+  app.post("/api/trips/:id/skip-me-tomorrow", async (req, res) => {
+    const { phone } = req.body;
+    if (!phone) {
+      return res.status(400).json({ error: "Phone is required" });
+    }
+    const trip = await storage.skipMeTomorrow(req.params.id, phone);
+    if (!trip) {
+      return res.status(404).json({ error: "Trip not found" });
+    }
+    res.json({ success: true });
+  });
+
+  app.post("/api/trips/:id/leave", async (req, res) => {
+    const { phone } = req.body;
+    if (!phone) {
+      return res.status(400).json({ error: "Phone is required" });
+    }
+    const removed = await storage.leaveTrip(req.params.id, phone);
+    if (!removed) {
+      return res.status(404).json({ error: "No accepted join request found for this trip" });
+    }
+    res.json({ success: true });
+  });
+
   app.get("/api/trips/:id", async (req, res) => {
     const trip = await storage.getTrip(req.params.id);
     if (!trip) {

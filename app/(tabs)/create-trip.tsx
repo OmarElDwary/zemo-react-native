@@ -8,12 +8,14 @@ import {
   ScrollView,
   Share,
   ActivityIndicator,
+  Alert,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { getApiUrl, apiRequest } from "@/lib/query-client";
 import { router } from "expo-router";
 import Colors from "@/constants/colors";
@@ -46,11 +48,14 @@ interface DriverAssignment {
 
 const TOTAL_STEPS = 9;
 
-const SAVED_VEHICLES = [
-  { id: "1", name: "Toyota Hiace", plateLetters: "أ ب ج", plateNumbers: "1234", seats: 8, type: "Micro" },
-  { id: "2", name: "Hyundai H1", plateLetters: "س ص ط", plateNumbers: "5678", seats: 6, type: "Mini" },
-];
-
+interface SavedVehicle {
+  id: string;
+  name: string;
+  plateLetters: string;
+  plateNumbers: string;
+  seats: string;
+  type: string;
+}
 
 const RECENT_PICKUP_HUBS = [
   { id: "1", name: "North Factory - Gate 1", address: "12th Industrial Zone, 6th of October" },
@@ -68,6 +73,11 @@ export default function CreateTripTab() {
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const { phone, firstName, lastName } = useUser();
+
+  const { data: savedVehicles = [], isLoading: vehiclesLoading } = useQuery<SavedVehicle[]>({
+    queryKey: ['/api/vehicles', `?phone=${encodeURIComponent(phone)}`],
+    enabled: !!phone,
+  });
 
   const [step, setStep] = useState(1);
 
@@ -100,10 +110,7 @@ export default function CreateTripTab() {
   const [recurringExceptions, setRecurringExceptions] = useState<string[]>([]);
   const [newException, setNewException] = useState("");
 
-  const [joinCode] = useState(
-    () =>
-      `TRIP-${Math.random().toString(36).substring(2, 6).toUpperCase()}${Math.floor(Math.random() * 10)}`
-  );
+  const [joinCode, setJoinCode] = useState("");
   const [codeCopied, setCodeCopied] = useState(false);
   const [tripCreated, setTripCreated] = useState(false);
 
@@ -154,7 +161,10 @@ export default function CreateTripTab() {
         firstName = data.firstName || "";
         lastName = data.lastName || "";
       }
-    } catch {}
+    } catch (err: any) {
+      setDriverLookupLoading(false);
+      Alert.alert("Driver Lookup Failed", err?.message || "Could not look up driver. They will be added without name details.");
+    }
     setDriverLookupLoading(false);
 
     const id = Date.now().toString() + Math.random().toString(36).substr(2, 5);
@@ -244,7 +254,7 @@ export default function CreateTripTab() {
     setIsCreating(true);
     try {
       const vehicles = vehicleMode === "my"
-        ? SAVED_VEHICLES.filter((v) => selectedVehicles.includes(v.id))
+        ? savedVehicles.filter((v) => selectedVehicles.includes(v.id))
         : [];
       const tripData = {
         name: tripName || "Unnamed Trip",
@@ -261,16 +271,19 @@ export default function CreateTripTab() {
         endTime,
         returnTime,
         returnEndTime,
-        joinCode,
         organizerPhone: phone,
         organizerName: `${firstName} ${lastName}`.trim(),
       };
 
-      await apiRequest("POST", "/api/trips", tripData);
+      const response = await apiRequest("POST", "/api/trips", tripData);
+      const createdTrip = await response.json();
+      setJoinCode(createdTrip.joinCode || "");
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setTripCreated(true);
-    } catch (err) {
+    } catch (err: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      const message = err?.message || "Something went wrong while creating your trip. Please try again.";
+      Alert.alert("Trip Creation Failed", message);
     } finally {
       setIsCreating(false);
     }
@@ -304,6 +317,7 @@ export default function CreateTripTab() {
     setNewException("");
     setTripCreated(false);
     setCodeCopied(false);
+    setJoinCode("");
   };
 
   const canProceedForStep = () => {
@@ -621,32 +635,48 @@ export default function CreateTripTab() {
       {vehicleMode === "my" && (
         <>
           <Text style={[styles.fieldLabel, { marginTop: 20 }]}>SELECT VEHICLE</Text>
-          <View style={styles.selectList}>
-            {SAVED_VEHICLES.map((v) => {
-              const selected = selectedVehicles.includes(v.id);
-              return (
-                <Pressable
-                  key={v.id}
-                  onPress={() => toggleVehicle(v.id)}
-                  style={[styles.selectCard, selected && styles.selectCardActive]}
-                >
-                  <View style={styles.selectIconWrap}>
-                    <Feather name="truck" size={20} color={Colors.primary} />
-                  </View>
-                  <View style={styles.selectInfo}>
-                    <Text style={styles.selectName}>{v.name}</Text>
-                    <Text style={styles.selectMeta}>{v.plateLetters} | {v.plateNumbers} - {v.seats} seats</Text>
-                  </View>
-                  <View style={[styles.checkbox, selected && styles.checkboxActive]}>
-                    {selected && <Feather name="check" size={14} color={Colors.black} />}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
+          {vehiclesLoading ? (
+            <View style={{ paddingVertical: 24, alignItems: "center" }}>
+              <ActivityIndicator size="small" color={Colors.primary} />
+            </View>
+          ) : savedVehicles.length === 0 ? (
+            <View style={styles.emptyStopsCard}>
+              <Feather name="info" size={16} color={Colors.primary} />
+              <Text style={styles.emptyStopsText}>
+                No vehicles found. Add a vehicle to your account first.
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.selectList}>
+              {savedVehicles.map((v) => {
+                const selected = selectedVehicles.includes(v.id);
+                return (
+                  <Pressable
+                    key={v.id}
+                    onPress={() => toggleVehicle(v.id)}
+                    style={[styles.selectCard, selected && styles.selectCardActive]}
+                  >
+                    <View style={styles.selectIconWrap}>
+                      <Feather name="truck" size={20} color={Colors.primary} />
+                    </View>
+                    <View style={styles.selectInfo}>
+                      <Text style={styles.selectName}>{v.name}</Text>
+                      <Text style={styles.selectMeta}>{v.plateLetters} | {v.plateNumbers} - {v.seats} seats</Text>
+                    </View>
+                    <View style={[styles.checkbox, selected && styles.checkboxActive]}>
+                      {selected && <Feather name="check" size={14} color={Colors.black} />}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
           <Pressable
             style={styles.addNewLink}
-            onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push("/my-vehicle");
+            }}
           >
             <Feather name="plus" size={14} color={Colors.primary} />
             <Text style={styles.addNewText}>Add new vehicle</Text>
@@ -675,7 +705,7 @@ export default function CreateTripTab() {
   );
 
   const renderDrivers = () => {
-    const selectedVehiclesList = SAVED_VEHICLES.filter((v) => selectedVehicles.includes(v.id));
+    const selectedVehiclesList = savedVehicles.filter((v) => selectedVehicles.includes(v.id));
     const phoneExists = driverAssignments.some((a) => a.driverPhone === newDriverPhone.trim());
 
     return (
@@ -724,7 +754,7 @@ export default function CreateTripTab() {
           <View style={styles.selectList}>
             {driverAssignments.map((assignment) => {
               const isExpanded = expandedDriver === assignment.id;
-              const assignedVehicle = SAVED_VEHICLES.find((v) => v.id === assignment.vehicleId);
+              const assignedVehicle = savedVehicles.find((v) => v.id === assignment.vehicleId);
 
               return (
                 <View key={assignment.id}>
@@ -1208,7 +1238,7 @@ export default function CreateTripTab() {
   );
 
   const renderReview = () => {
-    const vehicles = SAVED_VEHICLES.filter((v) => selectedVehicles.includes(v.id));
+    const vehicles = savedVehicles.filter((v) => selectedVehicles.includes(v.id));
 
     return (
       <View style={styles.stepContent}>
@@ -1274,7 +1304,7 @@ export default function CreateTripTab() {
           <View style={styles.reviewSection}>
             <Text style={styles.reviewLabel}>DRIVER ASSIGNMENTS</Text>
             {driverAssignments.map((assignment) => {
-              const vehicle = SAVED_VEHICLES.find((v) => v.id === assignment.vehicleId);
+              const vehicle = savedVehicles.find((v) => v.id === assignment.vehicleId);
               return (
                 <View key={assignment.id} style={styles.reviewDriverRow}>
                   {assignment.driverFirstName ? (

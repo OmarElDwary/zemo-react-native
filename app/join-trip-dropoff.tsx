@@ -45,6 +45,12 @@ export default function JoinTripDropoffScreen() {
   const [submitted, setSubmitted] = useState(false);
 
   const handleSubmit = async () => {
+    if (isSubmitting) return;
+    if (!dropoff.trim()) {
+      setSubmitError("Please enter a drop-off location");
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
     setIsSubmitting(true);
     setSubmitError("");
     try {
@@ -52,7 +58,7 @@ export default function JoinTripDropoffScreen() {
         requesterPhone: phone,
         requesterName: `${firstName} ${lastName}`.trim(),
         pickup: params.pickup,
-        dropoff: dropoff.trim() || "My Destination",
+        dropoff: dropoff.trim(),
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setSubmitted(true);

@@ -61,18 +61,18 @@ function getStopLabel(type: string): string {
 
 export default function RouteMap({ stops, driverLocation, compact = false, interactive = false }: RouteMapProps) {
   return (
-    <View style={[styles.webMap, interactive && styles.webMapInteractive]}>
+    <View style={[styles.webMap, interactive && styles.webMapInteractive, compact && styles.webMapCompact]}>
       <View style={styles.webMapRoute}>
         {stops.map((stop, i) => (
           <View key={i} style={styles.webMapStop}>
-            {i > 0 && <View style={styles.webMapLine} />}
-            <View style={styles.webMapStopRow}>
-              <View style={[styles.webMapDot, { backgroundColor: getMarkerColor(stop.type) }]} />
+            {i > 0 && <View style={[styles.webMapLine, compact && styles.webMapLineCompact]} />}
+            <View style={[styles.webMapStopRow, compact && styles.webMapStopRowCompact]}>
+              <View style={[styles.webMapDot, { backgroundColor: getMarkerColor(stop.type) }, compact && styles.webMapDotCompact]} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.webMapStopName} numberOfLines={1}>{stop.name}</Text>
-                <Text style={styles.webMapStopType}>{getStopLabel(stop.type)}</Text>
+                <Text style={[styles.webMapStopName, compact && styles.webMapStopNameCompact]} numberOfLines={1}>{stop.name}</Text>
+                {!compact && <Text style={styles.webMapStopType}>{getStopLabel(stop.type)}</Text>}
               </View>
-              {stop.coords && (
+              {!compact && stop.coords && (
                 <Text style={styles.coordsText}>
                   {stop.coords.lat.toFixed(2)}, {stop.coords.lng.toFixed(2)}
                 </Text>
@@ -82,35 +82,37 @@ export default function RouteMap({ stops, driverLocation, compact = false, inter
         ))}
       </View>
       {driverLocation && (
-        <View style={styles.driverIndicator}>
+        <View style={[styles.driverIndicator, compact && styles.driverIndicatorCompact]}>
           <View style={styles.driverPulse} />
           <View style={{ flex: 1 }}>
             <Text style={styles.driverIndicatorName}>{driverLocation.driverName}</Text>
-            <Text style={styles.driverIndicatorStatus}>Currently on route</Text>
+            {!compact && <Text style={styles.driverIndicatorStatus}>Currently on route</Text>}
           </View>
         </View>
       )}
-      <View style={styles.webMapLegend}>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: Colors.success }]} />
-          <Text style={styles.legendText}>Pickup</Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: "#3B82F6" }]} />
-          <Text style={styles.legendText}>Stops</Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: Colors.primary }]} />
-          <Text style={styles.legendText}>Drop-off</Text>
-        </View>
-        {driverLocation && (
+      {!compact && (
+        <View style={styles.webMapLegend}>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: "#22D3EE" }]} />
-            <Text style={styles.legendText}>Driver</Text>
+            <View style={[styles.legendDot, { backgroundColor: Colors.success }]} />
+            <Text style={styles.legendText}>Pickup</Text>
           </View>
-        )}
-      </View>
-      {!interactive && (
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: "#3B82F6" }]} />
+            <Text style={styles.legendText}>Stops</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: Colors.primary }]} />
+            <Text style={styles.legendText}>Drop-off</Text>
+          </View>
+          {driverLocation && (
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDot, { backgroundColor: "#22D3EE" }]} />
+              <Text style={styles.legendText}>Driver</Text>
+            </View>
+          )}
+        </View>
+      )}
+      {!interactive && !compact && (
         <View style={styles.tapHint}>
           <Text style={styles.tapHintText}>Tap to expand map</Text>
         </View>
@@ -230,5 +232,32 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: "Outfit_500Medium",
     color: Colors.primary,
+  },
+  webMapCompact: {
+    padding: 10,
+    gap: 6,
+    borderRadius: 12,
+  },
+  webMapLineCompact: {
+    height: 4,
+    left: 5,
+  },
+  webMapStopRowCompact: {
+    gap: 8,
+    paddingVertical: 4,
+  },
+  webMapDotCompact: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 1.5,
+  },
+  webMapStopNameCompact: {
+    fontSize: 12,
+  },
+  driverIndicatorCompact: {
+    padding: 8,
+    gap: 8,
+    borderRadius: 8,
   },
 });

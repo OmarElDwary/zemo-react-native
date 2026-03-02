@@ -116,6 +116,8 @@ export default function TripDetailScreen() {
   const [addVehicleName, setAddVehicleName] = useState("");
   const [addVehicleSeats, setAddVehicleSeats] = useState("");
   const [fullMapVisible, setFullMapVisible] = useState(false);
+  const [editNameModal, setEditNameModal] = useState(false);
+  const [editTripName, setEditTripName] = useState("");
 
   const { data: trip, isLoading } = useQuery<TripDetail>({
     queryKey: ["/api/trips", id],
@@ -245,6 +247,18 @@ export default function TripDetailScreen() {
       setAddVehicleModal(false);
       setAddVehicleName("");
       setAddVehicleSeats("");
+    },
+  });
+
+  const updateTripNameMutation = useMutation({
+    mutationFn: async (newName: string) => {
+      await apiRequest("PATCH", `/api/trips/${id}`, { name: newName });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
+      queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(userPhone)}`] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setEditNameModal(false);
     },
   });
 

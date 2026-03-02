@@ -5,75 +5,61 @@ import {
   Pressable,
   Platform,
   ScrollView,
+  ActivityIndicator,
+  RefreshControl,
 } from "react-native";
-import { useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { useQuery } from "@tanstack/react-query";
+import { queryClient } from "@/lib/query-client";
+import { useUser } from "@/contexts/UserContext";
 import Colors from "@/constants/colors";
+import { useCallback } from "react";
 
-const INITIAL_NOTIFICATIONS = [
-  {
-    id: "1",
-    type: "trip" as const,
-    title: "Trip starting soon",
-    body: "Cairo Airport Pickup starts in 30 minutes",
-    time: "30m ago",
-    read: false,
-  },
-  {
-    id: "2",
-    type: "invite" as const,
-    title: "Trip invitation",
-    body: 'Ahmed invited you to "Weekend Beach Trip"',
-    time: "2h ago",
-    read: false,
-  },
-  {
-    id: "3",
-    type: "driver" as const,
-    title: "Driver assigned",
-    body: "Omar has been assigned as driver for Office Commute",
-    time: "5h ago",
-    read: true,
-  },
-  {
-    id: "4",
-    type: "update" as const,
-    title: "Route updated",
-    body: "A new stop was added to Company Retreat",
-    time: "1d ago",
-    read: true,
-  },
-  {
-    id: "5",
-    type: "complete" as const,
-    title: "Trip completed",
-    body: "Airport Drop-off has been completed",
-    time: "3d ago",
-    read: true,
-  },
-];
+interface Notification {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  time: string;
+  read: boolean;
+  tripId: string;
+}
+
+function formatTimeAgo(isoString: string): string {
+  const now = Date.now();
+  const then = new Date(isoString).getTime();
+  const diffMs = now - then;
+  const diffMins = Math.floor(diffMs / 60000);
+  if (diffMins < 1) return "Just now";
+  if (diffMins < 60) return `${diffMins}m ago`;
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 30) return `${diffDays}d ago`;
+  return `${Math.floor(diffDays / 30)}mo ago`;
+}
 
 export default function NotificationsTab() {
-  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const { phone } = useUser();
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
+  const { data: notifications = [], isLoading, isRefetching } = useQuery<Notification[]>({
+    queryKey: [`/api/notifications?phone=${encodeURIComponent(phone)}`],
+    enabled: !!phone,
+    staleTime: 10000,
+  });
+
   const unreadCount = notifications.filter((n) => !n.read).length;
 
-  const markAllAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  };
-
-  const markNotificationAsRead = (id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-    );
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  };
+  const onRefresh = useCallback(() => {
+    queryClient.invalidateQueries({
+      queryKey: [`/api/notifications?phone=${encodeURIComponent(phone)}`],
+    });
+  }, [phone]);
 
   const iconForType = (type: string) => {
     switch (type) {
@@ -120,6 +106,13 @@ export default function NotificationsTab() {
           { paddingTop: (insets.top || webTopInset) + 12 },
         ]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={onRefresh}
+            tintColor={Colors.primary}
+          />
+        }
       >
         <View style={styles.header}>
           <Text style={styles.pageTitle}>Notifications</Text>
@@ -130,51 +123,58 @@ export default function NotificationsTab() {
           )}
         </View>
 
-        {unreadCount > 0 && (
-          <Pressable
-            onPress={markAllAsRead}
-            style={styles.markAllBtn}
-          >
-            <Text style={styles.markAllText}>Mark all as read</Text>
-          </Pressable>
-        )}
-
-        <View style={styles.notifList}>
-          {notifications.map((notif) => (
-            <Pressable
-              key={notif.id}
-              onPress={() => markNotificationAsRead(notif.id)}
-              style={({ pressed }) => [
-                styles.notifCard,
-                !notif.read && styles.notifUnread,
-                pressed && styles.notifPressed,
-              ]}
-            >
-              <View
-                style={[
-                  styles.notifIconWrap,
-                  {
-                    backgroundColor: `${colorForType(notif.type)}18`,
-                  },
+        {isLoading ? (
+          <View style={styles.emptyContainer}>
+            <ActivityIndicator size="large" color={Colors.primary} />
+          </View>
+        ) : notifications.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Feather name="bell-off" size={48} color={Colors.textMuted} />
+            <Text style={styles.emptyTitle}>No notifications yet</Text>
+            <Text style={styles.emptySubtitle}>
+              Activity from your trips and join requests will appear here
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.notifList}>
+            {notifications.map((notif) => (
+              <Pressable
+                key={notif.id}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                }}
+                style={({ pressed }) => [
+                  styles.notifCard,
+                  !notif.read && styles.notifUnread,
+                  pressed && styles.notifPressed,
                 ]}
               >
-                <Feather
-                  name={iconForType(notif.type)}
-                  size={18}
-                  color={colorForType(notif.type)}
-                />
-              </View>
-              <View style={styles.notifContent}>
-                <View style={styles.notifTitleRow}>
-                  <Text style={styles.notifTitle}>{notif.title}</Text>
-                  {!notif.read && <View style={styles.unreadDot} />}
+                <View
+                  style={[
+                    styles.notifIconWrap,
+                    {
+                      backgroundColor: `${colorForType(notif.type)}18`,
+                    },
+                  ]}
+                >
+                  <Feather
+                    name={iconForType(notif.type)}
+                    size={18}
+                    color={colorForType(notif.type)}
+                  />
                 </View>
-                <Text style={styles.notifBody}>{notif.body}</Text>
-                <Text style={styles.notifTime}>{notif.time}</Text>
-              </View>
-            </Pressable>
-          ))}
-        </View>
+                <View style={styles.notifContent}>
+                  <View style={styles.notifTitleRow}>
+                    <Text style={styles.notifTitle}>{notif.title}</Text>
+                    {!notif.read && <View style={styles.unreadDot} />}
+                  </View>
+                  <Text style={styles.notifBody}>{notif.body}</Text>
+                  <Text style={styles.notifTime}>{formatTimeAgo(notif.time)}</Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        )}
 
         <View style={{ height: 20 }} />
       </ScrollView>
@@ -216,17 +216,29 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_600SemiBold",
     color: Colors.black,
   },
-  markAllBtn: {
-    alignSelf: "flex-end",
-    marginBottom: 16,
+  emptyContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingTop: 80,
+    gap: 12,
   },
-  markAllText: {
+  emptyTitle: {
+    fontSize: 18,
+    fontFamily: "Outfit_600SemiBold",
+    color: Colors.text,
+    marginTop: 8,
+  },
+  emptySubtitle: {
     fontSize: 14,
-    fontFamily: "Outfit_500Medium",
-    color: Colors.primary,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textMuted,
+    textAlign: "center",
+    lineHeight: 20,
+    paddingHorizontal: 40,
   },
   notifList: {
     gap: 10,
+    marginTop: 16,
   },
   notifCard: {
     flexDirection: "row",

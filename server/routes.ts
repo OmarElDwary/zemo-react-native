@@ -51,15 +51,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Phone and password are required" });
       }
 
-      const existing = await storage.getUserByPhone(phone);
+      const normalizedPhone = phone.replace(/\D/g, "");
+
+      const existing = await storage.getUserByPhone(normalizedPhone);
       if (existing) {
         return res.status(409).json({ error: "User with this phone already exists" });
       }
 
       const user = await storage.createUser({
-        username: phone,
+        username: normalizedPhone,
         password,
-        phone,
+        phone: normalizedPhone,
         firstName: firstName || null,
         lastName: lastName || null,
         age: age || null,
@@ -103,7 +105,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/trips", async (req, res) => {
     try {
-      const trip = await storage.createTrip(req.body);
+      const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+      let joinCode = "";
+      let attempts = 0;
+      const maxAttempts = 20;
+      while (attempts < maxAttempts) {
+        joinCode = "";
+        for (let i = 0; i < 6; i++) joinCode += chars.charAt(Math.floor(Math.random() * chars.length));
+        const existing = await storage.getTripByJoinCode(joinCode);
+        if (!existing) break;
+        attempts++;
+        if (attempts >= maxAttempts) {
+          return res.status(500).json({ error: "Could not generate a unique join code. Please try again." });
+        }
+      }
+      const tripData = { ...req.body, joinCode };
+      const trip = await storage.createTrip(tripData);
       res.status(201).json(trip);
     } catch (err: any) {
       res.status(400).json({ error: err.message || "Failed to create trip" });
@@ -112,13 +129,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/trips/lookup", async (req, res) => {
     const code = req.query.code as string;
-    if (!code) {
+    if (!code || !code.trim()) {
       return res.status(400).json({ error: "Join code is required" });
     }
 
     const trip = await storage.getTripByJoinCode(code);
     if (!trip) {
       return res.status(404).json({ error: "Trip not found" });
+    }
+
+    if (trip.status !== "active") {
+      return res.status(404).json({ error: "Trip is no longer active" });
     }
 
     const joinRequests = await storage.getJoinRequestsForTrip(trip.id);
@@ -179,10 +200,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/join-requests/:id/accept", async (req, res) => {
-    const updated = await storage.updateJoinRequestStatus(req.params.id, "accepted");
-    if (!updated) {
+    const joinRequest = await storage.getJoinRequest(req.params.id);
+    if (!joinRequest) {
       return res.status(404).json({ error: "Join request not found" });
     }
+
+    const trip = await storage.getTrip(joinRequest.tripId);
+    if (!trip) {
+      return res.status(404).json({ error: "Trip not found" });
+    }
+
+    const existingRequests = await storage.getJoinRequestsForTrip(trip.id);
+    const acceptedCount = existingRequests.filter((r) => r.status === "accepted").length;
+    const totalSeats = trip.vehicles.reduce((sum, v) => sum + v.seats, 0);
+
+    if (acceptedCount >= totalSeats) {
+      return res.status(409).json({ error: "Trip is full — no seats available" });
+    }
+
+    const updated = await storage.updateJoinRequestStatus(req.params.id, "accepted");
     res.json(updated);
   });
 
@@ -237,7 +273,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ success: true });
   });
 
+  app.post("/api/trips/:id/complete", async (req, res) => {
+    const trip = await storage.getTrip(req.params.id);
+    if (!trip) {
+      return res.status(404).json({ error: "Trip not found" });
+    }
+    if (trip.status !== "active") {
+      return res.status(400).json({ error: "Only active trips can be completed" });
+    }
+    const updated = await storage.updateTrip(req.params.id, { status: "completed" });
+    res.json(updated);
+  });
+
+  app.post("/api/trips/:id/cancel", async (req, res) => {
+    const trip = await storage.getTrip(req.params.id);
+    if (!trip) {
+      return res.status(404).json({ error: "Trip not found" });
+    }
+    if (trip.status !== "active") {
+      return res.status(400).json({ error: "Only active trips can be cancelled" });
+    }
+    const updated = await storage.updateTrip(req.params.id, { status: "cancelled" });
+    res.json(updated);
+  });
+
+  app.patch("/api/trips/:id", async (req, res) => {
+    try {
+      const { name } = req.body;
+      if (!name || !name.trim()) {
+        return res.status(400).json({ error: "Trip name is required" });
+      }
+      const updated = await storage.updateTrip(req.params.id, { name: name.trim() });
+      if (!updated) {
+        return res.status(404).json({ error: "Trip not found" });
+      }
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to update trip" });
+    }
+  });
+
   app.delete("/api/trips/:id", async (req, res) => {
+    const phone = req.query.phone as string;
+    const trip = await storage.getTrip(req.params.id);
+    if (!trip) {
+      return res.status(404).json({ error: "Trip not found" });
+    }
+    if (phone) {
+      const normalizedRequester = phone.replace(/\D/g, "");
+      const normalizedOrganizer = trip.organizerPhone.replace(/\D/g, "");
+      if (normalizedRequester !== normalizedOrganizer) {
+        return res.status(403).json({ error: "Only the trip organizer can delete this trip" });
+      }
+    }
     const deleted = await storage.deleteTrip(req.params.id);
     if (!deleted) {
       return res.status(404).json({ error: "Trip not found" });
@@ -497,6 +585,120 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const riderCount = joinRequests.filter((r) => r.status === "accepted").length;
 
     res.json({ tripCount, driverCount, riderCount });
+  });
+
+  app.get("/api/notifications", async (req, res) => {
+    const phone = req.query.phone as string;
+    if (!phone) {
+      return res.status(400).json({ error: "Phone is required" });
+    }
+    const normalizedPhone = phone.replace(/\D/g, "");
+
+    const organizedTrips = await storage.getTripsByOrganizer(phone);
+
+    const notifications: Array<{
+      id: string;
+      type: string;
+      title: string;
+      body: string;
+      time: string;
+      read: boolean;
+      tripId: string;
+    }> = [];
+
+    for (const trip of organizedTrips) {
+      const joinRequests = await storage.getJoinRequestsForTrip(trip.id);
+      for (const jr of joinRequests) {
+        const type =
+          jr.status === "pending"
+            ? "invite"
+            : jr.status === "accepted"
+            ? "complete"
+            : "update";
+        const title =
+          jr.status === "pending"
+            ? "New join request"
+            : jr.status === "accepted"
+            ? "Request accepted"
+            : "Request rejected";
+        const body =
+          jr.status === "pending"
+            ? `${jr.requesterName || "Someone"} wants to join "${trip.name}"`
+            : jr.status === "accepted"
+            ? `${jr.requesterName || "Someone"} was accepted into "${trip.name}"`
+            : `${jr.requesterName || "Someone"} was rejected from "${trip.name}"`;
+
+        notifications.push({
+          id: jr.id,
+          type,
+          title,
+          body,
+          time: jr.createdAt,
+          read: jr.status !== "pending",
+          tripId: trip.id,
+        });
+      }
+    }
+
+    const myJoinRequests = await storage.getJoinRequestsByPhone(phone);
+    for (const jr of myJoinRequests) {
+      const trip = await storage.getTrip(jr.tripId);
+      const tripName = trip?.name || "Unknown Trip";
+
+      if (jr.status === "accepted") {
+        notifications.push({
+          id: `accepted-${jr.id}`,
+          type: "complete",
+          title: "Request accepted",
+          body: `You were accepted into "${tripName}"`,
+          time: jr.createdAt,
+          read: true,
+          tripId: jr.tripId,
+        });
+      } else if (jr.status === "rejected") {
+        notifications.push({
+          id: `rejected-${jr.id}`,
+          type: "update",
+          title: "Request rejected",
+          body: `Your request to join "${tripName}" was rejected`,
+          time: jr.createdAt,
+          read: true,
+          tripId: jr.tripId,
+        });
+      } else if (jr.status === "pending") {
+        notifications.push({
+          id: `pending-${jr.id}`,
+          type: "trip",
+          title: "Request pending",
+          body: `Your request to join "${tripName}" is pending`,
+          time: jr.createdAt,
+          read: false,
+          tripId: jr.tripId,
+        });
+      }
+    }
+
+    notifications.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
+
+    res.json(notifications);
+  });
+
+  app.post("/api/auth/reset-password", async (req, res) => {
+    try {
+      const { phone, password } = req.body;
+      if (!phone || !password) {
+        return res.status(400).json({ error: "Phone and password are required" });
+      }
+
+      const updated = await storage.updateUserPassword(phone, password);
+      if (!updated) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Password reset failed" });
+    }
   });
 
   const httpServer = createServer(app);

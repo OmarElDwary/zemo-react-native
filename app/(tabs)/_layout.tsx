@@ -1,10 +1,25 @@
-import { Tabs } from "expo-router";
-import { Platform, View, StyleSheet } from "react-native";
+import { Tabs, Redirect } from "expo-router";
+import { Platform, View, StyleSheet, ActivityIndicator } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import Colors from "@/constants/colors";
+import { useUser } from "@/contexts/UserContext";
 
 export default function TabLayout() {
+  const { isLoggedIn, isLoading } = useUser();
+
+  if (isLoading) {
+    return (
+      <View style={s.loadingContainer}>
+        <ActivityIndicator size="large" color={Colors.primary} />
+      </View>
+    );
+  }
+
+  if (!isLoggedIn) {
+    return <Redirect href="/login" />;
+  }
+
   return (
     <Tabs
       screenOptions={{
@@ -79,6 +94,12 @@ export default function TabLayout() {
 }
 
 const s = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.background,
+  },
   createBtn: {
     width: 48,
     height: 48,

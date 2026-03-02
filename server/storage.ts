@@ -58,7 +58,7 @@ export interface Trip {
   organizerName: string;
   skippedDates?: string[];
   skippedUsers?: Array<{ phone: string; date: string }>;
-  status: "active" | "completed";
+  status: "active" | "completed" | "cancelled";
   createdAt: string;
 }
 
@@ -118,6 +118,7 @@ export interface IStorage {
   skipTripTomorrow(tripId: string): Promise<Trip | undefined>;
   skipMeTomorrow(tripId: string, phone: string): Promise<Trip | undefined>;
   leaveTrip(tripId: string, phone: string): Promise<boolean>;
+  updateUserPassword(phone: string, newPassword: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -622,6 +623,14 @@ export class MemStorage implements IStorage {
   async deleteVehicleById(id: string): Promise<boolean> {
     if (!this.vehicles.has(id)) return false;
     this.vehicles.delete(id);
+    return true;
+  }
+
+  async updateUserPassword(phone: string, newPassword: string): Promise<boolean> {
+    const user = await this.getUserByPhone(phone);
+    if (!user) return false;
+    user.password = newPassword;
+    this.users.set(user.id, user);
     return true;
   }
 }

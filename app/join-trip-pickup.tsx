@@ -36,7 +36,15 @@ export default function JoinTripPickupScreen() {
 
   const [pickup, setPickup] = useState("");
 
+  const [pickupError, setPickupError] = useState("");
+
   const handleNext = () => {
+    if (!pickup.trim()) {
+      setPickupError("Please enter a pickup location");
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
+    setPickupError("");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push({
       pathname: "/join-trip-dropoff",
@@ -45,7 +53,7 @@ export default function JoinTripPickupScreen() {
         tripName: params.tripName,
         pickupHub: params.pickupHub,
         dropoffHub: params.dropoffHub,
-        pickup: pickup.trim() || "My Location",
+        pickup: pickup.trim(),
       },
     });
   };
@@ -93,7 +101,10 @@ export default function JoinTripPickupScreen() {
               placeholder="Search for pickup location..."
               placeholderTextColor={Colors.textMuted}
               value={pickup}
-              onChangeText={setPickup}
+              onChangeText={(t) => {
+                setPickup(t);
+                if (pickupError) setPickupError("");
+              }}
             />
             {pickup.length > 0 && (
               <Pressable onPress={() => setPickup("")} hitSlop={8}>
@@ -101,6 +112,10 @@ export default function JoinTripPickupScreen() {
               </Pressable>
             )}
           </View>
+
+          {pickupError ? (
+            <Text style={styles.errorText}>{pickupError}</Text>
+          ) : null}
 
           <Pressable
             onPress={() => {
@@ -124,6 +139,7 @@ export default function JoinTripPickupScreen() {
                     onPress={() => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                       setPickup(hub.name);
+                      if (pickupError) setPickupError("");
                     }}
                     style={[styles.recentHubCard, isSelected && styles.recentHubCardActive]}
                   >
@@ -190,4 +206,5 @@ const styles = StyleSheet.create({
   nextBtnPressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   nextBtnDisabled: { opacity: 0.4 },
   nextBtnText: { fontSize: 17, fontFamily: "Outfit_600SemiBold", color: Colors.black },
+  errorText: { fontSize: 13, fontFamily: "Outfit_500Medium", color: Colors.error, marginTop: -12 },
 });

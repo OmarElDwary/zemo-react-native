@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { apiRequest } from "@/lib/query-client";
 import Colors from "@/constants/colors";
 
 const TOTAL_STEPS = 3;
@@ -74,17 +75,38 @@ export default function ForgotPasswordScreen() {
     setStep(3);
   };
 
-  const handleStep3 = () => {
+  const handleStep3 = async () => {
     Keyboard.dismiss();
     setPasswordError("");
     setConfirmError("");
+
+    if (password.length < 8) {
+      setPasswordError("Password must be at least 8 characters");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setConfirmError("Passwords do not match");
+      return;
+    }
+
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await apiRequest("POST", "/api/auth/reset-password", {
+        phone,
+        password,
+      });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace("/login");
-    }, 1500);
+    } catch (err: any) {
+      const msg = err.message?.includes("User not found")
+        ? "No account found with this phone number"
+        : "Failed to reset password. Please try again.";
+      setPasswordError(msg);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handlePinChange = (value: string, index: number) => {

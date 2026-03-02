@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { StyleSheet, View, Text, Pressable, Platform, Dimensions } from "react-native";
-import { router } from "expo-router";
+import { router, Redirect } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
@@ -15,10 +15,12 @@ import Animated, {
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
+import { useUser } from "@/contexts/UserContext";
 
 const { width } = Dimensions.get("window");
 
 export default function IntroScreen() {
+  const { isLoggedIn, isLoading } = useUser();
   const insets = useSafeAreaInsets();
 
   const bar1 = useSharedValue(0);
@@ -69,6 +71,10 @@ export default function IntroScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push("/login");
   };
+
+  if (!isLoading && isLoggedIn) {
+    return <Redirect href="/(tabs)" />;
+  }
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;

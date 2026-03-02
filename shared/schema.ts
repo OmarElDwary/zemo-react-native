@@ -12,6 +12,10 @@ export const users = pgTable("users", {
   phone: text("phone"),
   firstName: text("first_name"),
   lastName: text("last_name"),
+  age: text("age"),
+  gender: text("gender"),
+  accountType: text("account_type"),
+  companyName: text("company_name"),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
@@ -20,6 +24,10 @@ export const insertUserSchema = createInsertSchema(users).pick({
   phone: true,
   firstName: true,
   lastName: true,
+  age: true,
+  gender: true,
+  accountType: true,
+  companyName: true,
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;

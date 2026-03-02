@@ -21,6 +21,7 @@ import { apiRequest, queryClient } from "@/lib/query-client";
 import Colors from "@/constants/colors";
 import { useState } from "react";
 import RouteMap from "@/components/RouteMap";
+import { useUser } from "@/contexts/UserContext";
 
 interface JoinRequest {
   id: string;
@@ -90,7 +91,7 @@ export default function TripDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
-  const userPhone = "01012345678";
+  const { phone: userPhone } = useUser();
 
   const [optionsMenuVisible, setOptionsMenuVisible] = useState(false);
   const [editDriverModal, setEditDriverModal] = useState(false);
@@ -128,7 +129,7 @@ export default function TripDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(userPhone)}`] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
   });
@@ -139,7 +140,7 @@ export default function TripDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(userPhone)}`] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
   });
@@ -150,7 +151,7 @@ export default function TripDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(userPhone)}`] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
   });
@@ -161,7 +162,7 @@ export default function TripDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(userPhone)}`] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setEditDriverModal(false);
       setEditingDriver(null);
@@ -174,7 +175,7 @@ export default function TripDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(userPhone)}`] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace("/(tabs)/trips");
     },
@@ -186,7 +187,7 @@ export default function TripDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(userPhone)}`] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
   });
@@ -197,7 +198,7 @@ export default function TripDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(userPhone)}`] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
   });
@@ -208,7 +209,7 @@ export default function TripDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(userPhone)}`] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setAddDriverModal(false);
       setAddFirstName("");
@@ -226,7 +227,7 @@ export default function TripDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(userPhone)}`] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setEditVehicleModal(false);
       setEditingVehicleIndex(null);
@@ -239,7 +240,7 @@ export default function TripDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(userPhone)}`] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setAddVehicleModal(false);
       setAddVehicleName("");
@@ -253,7 +254,7 @@ export default function TripDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(userPhone)}`] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
   });
@@ -264,7 +265,7 @@ export default function TripDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(userPhone)}`] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
   });
@@ -275,7 +276,7 @@ export default function TripDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(userPhone)}`] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       router.replace("/(tabs)/trips");
     },
@@ -287,7 +288,7 @@ export default function TripDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(userPhone)}`] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
   });
@@ -298,7 +299,7 @@ export default function TripDetailScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(userPhone)}`] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
   });
@@ -1809,10 +1810,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 6,
     minWidth: 200,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
+    boxShadow: "0 4px 12px rgba(0, 0, 0, 0.3)",
     elevation: 8,
   },
   optionItem: {

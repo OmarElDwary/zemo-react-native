@@ -73,11 +73,28 @@ export interface JoinRequest {
   createdAt: string;
 }
 
+export interface UserVehicle {
+  id: string;
+  ownerPhone: string;
+  name: string;
+  plateLetters: string;
+  plateNumbers: string;
+  seats: string;
+  type: "Car" | "Micro" | "Mini" | "Bus";
+  isDefault: boolean;
+  createdAt: string;
+}
+
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByPhone(phone: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+
+  getVehiclesByPhone(phone: string): Promise<UserVehicle[]>;
+  createVehicle(vehicle: Omit<UserVehicle, "id" | "createdAt">): Promise<UserVehicle>;
+  updateVehicleById(id: string, updates: Partial<Omit<UserVehicle, "id" | "createdAt" | "ownerPhone">>): Promise<UserVehicle | undefined>;
+  deleteVehicleById(id: string): Promise<boolean>;
 
   createTrip(trip: Omit<Trip, "id" | "createdAt">): Promise<Trip>;
   getTripByJoinCode(code: string): Promise<Trip | undefined>;
@@ -107,16 +124,32 @@ export class MemStorage implements IStorage {
   private users: Map<string, User>;
   private trips: Map<string, Trip>;
   private joinRequests: Map<string, JoinRequest>;
+  private vehicles: Map<string, UserVehicle>;
 
   constructor() {
     this.users = new Map();
     this.trips = new Map();
     this.joinRequests = new Map();
+    this.vehicles = new Map();
     this.seedExampleTrips();
   }
 
   private seedExampleTrips() {
     const userPhone = "01012345678";
+
+    this.users.set("seed-user-1", {
+      id: "seed-user-1",
+      username: userPhone,
+      password: "test1234",
+      phone: userPhone,
+      firstName: "Alex",
+      lastName: "Morgan",
+      age: null,
+      gender: null,
+      accountType: "personal",
+      companyName: null,
+    });
+    this.userIdCounter = 2;
 
     const trip1: Trip = {
       id: "seed-organizer-1",
@@ -354,7 +387,17 @@ export class MemStorage implements IStorage {
 
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = randomUUID();
-    const user: User = { ...insertUser, id, phone: insertUser.phone ?? null, firstName: insertUser.firstName ?? null, lastName: insertUser.lastName ?? null };
+    const user: User = {
+      ...insertUser,
+      id,
+      phone: insertUser.phone ?? null,
+      firstName: insertUser.firstName ?? null,
+      lastName: insertUser.lastName ?? null,
+      age: insertUser.age ?? null,
+      gender: insertUser.gender ?? null,
+      accountType: insertUser.accountType ?? null,
+      companyName: insertUser.companyName ?? null,
+    };
     this.users.set(id, user);
     return user;
   }
@@ -548,6 +591,38 @@ export class MemStorage implements IStorage {
       }
     }
     return found;
+  }
+
+  async getVehiclesByPhone(phone: string): Promise<UserVehicle[]> {
+    const normalized = phone.replace(/\D/g, "");
+    return Array.from(this.vehicles.values()).filter(
+      (v) => v.ownerPhone.replace(/\D/g, "") === normalized
+    );
+  }
+
+  async createVehicle(vehicleData: Omit<UserVehicle, "id" | "createdAt">): Promise<UserVehicle> {
+    const id = randomUUID();
+    const vehicle: UserVehicle = {
+      ...vehicleData,
+      id,
+      createdAt: new Date().toISOString(),
+    };
+    this.vehicles.set(id, vehicle);
+    return vehicle;
+  }
+
+  async updateVehicleById(id: string, updates: Partial<Omit<UserVehicle, "id" | "createdAt" | "ownerPhone">>): Promise<UserVehicle | undefined> {
+    const vehicle = this.vehicles.get(id);
+    if (!vehicle) return undefined;
+    const updated = { ...vehicle, ...updates, id: vehicle.id, ownerPhone: vehicle.ownerPhone, createdAt: vehicle.createdAt };
+    this.vehicles.set(id, updated);
+    return updated;
+  }
+
+  async deleteVehicleById(id: string): Promise<boolean> {
+    if (!this.vehicles.has(id)) return false;
+    this.vehicles.delete(id);
+    return true;
   }
 }
 

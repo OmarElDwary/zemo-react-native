@@ -3,6 +3,86 @@ import { createServer, type Server } from "node:http";
 import { storage } from "./storage";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { phone, password } = req.body;
+      if (!phone || !password) {
+        return res.status(400).json({ error: "Phone and password are required" });
+      }
+
+      let user = await storage.getUserByPhone(phone);
+      if (user) {
+        if (user.password !== password) {
+          return res.status(401).json({ error: "Invalid password" });
+        }
+      } else {
+        user = await storage.createUser({
+          username: phone,
+          password,
+          phone,
+          firstName: null,
+          lastName: null,
+          age: null,
+          gender: null,
+          accountType: null,
+          companyName: null,
+        });
+      }
+
+      res.json({
+        id: user.id,
+        phone: user.phone,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        age: user.age,
+        gender: user.gender,
+        accountType: user.accountType,
+        companyName: user.companyName,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Login failed" });
+    }
+  });
+
+  app.post("/api/auth/register", async (req, res) => {
+    try {
+      const { phone, password, firstName, lastName, age, gender, accountType, companyName } = req.body;
+      if (!phone || !password) {
+        return res.status(400).json({ error: "Phone and password are required" });
+      }
+
+      const existing = await storage.getUserByPhone(phone);
+      if (existing) {
+        return res.status(409).json({ error: "User with this phone already exists" });
+      }
+
+      const user = await storage.createUser({
+        username: phone,
+        password,
+        phone,
+        firstName: firstName || null,
+        lastName: lastName || null,
+        age: age || null,
+        gender: gender || null,
+        accountType: accountType || null,
+        companyName: companyName || null,
+      });
+
+      res.status(201).json({
+        id: user.id,
+        phone: user.phone,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        age: user.age,
+        gender: user.gender,
+        accountType: user.accountType,
+        companyName: user.companyName,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Registration failed" });
+    }
+  });
+
   app.get("/api/users/lookup-phone", async (req, res) => {
     const phone = req.query.phone as string;
     if (!phone) {
@@ -336,6 +416,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const trip = await storage.updateVehicle(id, vehicleId, updates);
     if (!trip) {
       return res.status(404).json({ error: "Trip or vehicle not found" });
+    }
+    res.json({ success: true });
+  });
+
+  app.get("/api/vehicles", async (req, res) => {
+    const phone = req.query.phone as string;
+    if (!phone) {
+      return res.status(400).json({ error: "Phone is required" });
+    }
+    const vehicles = await storage.getVehiclesByPhone(phone);
+    res.json(vehicles);
+  });
+
+  app.post("/api/vehicles", async (req, res) => {
+    try {
+      const { ownerPhone, name, plateLetters, plateNumbers, seats, type, isDefault } = req.body;
+      if (!ownerPhone || !name) {
+        return res.status(400).json({ error: "ownerPhone and name are required" });
+      }
+      const vehicle = await storage.createVehicle({
+        ownerPhone,
+        name,
+        plateLetters: plateLetters || "",
+        plateNumbers: plateNumbers || "",
+        seats: seats || "4",
+        type: type || "Car",
+        isDefault: isDefault ?? false,
+      });
+      res.status(201).json(vehicle);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to create vehicle" });
+    }
+  });
+
+  app.patch("/api/vehicles/:id", async (req, res) => {
+    const { name, plateLetters, plateNumbers, seats, type, isDefault } = req.body;
+    const updates: any = {};
+    if (name !== undefined) updates.name = name;
+    if (plateLetters !== undefined) updates.plateLetters = plateLetters;
+    if (plateNumbers !== undefined) updates.plateNumbers = plateNumbers;
+    if (seats !== undefined) updates.seats = seats;
+    if (type !== undefined) updates.type = type;
+    if (isDefault !== undefined) updates.isDefault = isDefault;
+    const vehicle = await storage.updateVehicleById(req.params.id, updates);
+    if (!vehicle) {
+      return res.status(404).json({ error: "Vehicle not found" });
+    }
+    res.json(vehicle);
+  });
+
+  app.delete("/api/vehicles/:id", async (req, res) => {
+    const deleted = await storage.deleteVehicleById(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: "Vehicle not found" });
     }
     res.json({ success: true });
   });

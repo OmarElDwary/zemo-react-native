@@ -8,6 +8,7 @@ import {
   Platform,
   ActivityIndicator,
   Keyboard,
+  Alert,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
@@ -22,6 +23,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import Colors from "@/constants/colors";
+import { apiRequest } from "@/lib/query-client";
+import { useUser } from "@/contexts/UserContext";
 
 type AccountType = "personal" | "business" | null;
 type Gender = "male" | "female" | null;
@@ -30,6 +33,7 @@ const TOTAL_STEPS = 6;
 
 export default function CreateAccountScreen() {
   const insets = useSafeAreaInsets();
+  const { login } = useUser();
   const [step, setStep] = useState(1);
 
   const [accountType, setAccountType] = useState<AccountType>(null);
@@ -139,18 +143,34 @@ export default function CreateAccountScreen() {
     goNext();
   };
 
-  const handleStep6 = () => {
+  const handleStep6 = async () => {
     setFirstNameError("");
     setLastNameError("");
     setAgeError("");
     setGenderError("");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      const res = await apiRequest("POST", "/api/auth/register", {
+        phone,
+        password,
+        firstName,
+        lastName,
+        age: age ? parseInt(age, 10) : undefined,
+        gender,
+        accountType,
+        companyName: accountType === "business" ? companyName : undefined,
+      });
+      const userData = await res.json();
+      await login(userData.phone, userData.firstName, userData.lastName);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.replace("/login");
-    }, 1500);
+      router.replace("/(tabs)");
+    } catch (err: any) {
+      const msg = err?.message || "Registration failed. Please try again.";
+      Alert.alert("Registration Error", msg);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handlePinChange = (value: string, index: number) => {

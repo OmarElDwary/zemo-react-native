@@ -17,6 +17,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
 import Colors from "@/constants/colors";
+import { useUser } from "@/contexts/UserContext";
 
 type Filter = "all" | "organized" | "joined" | "driver" | "history";
 
@@ -43,10 +44,12 @@ export default function TripsTab() {
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const [filter, setFilter] = useState<Filter>("all");
+  const { phone } = useUser();
 
   const { data: trips = [], isLoading, isRefetching } = useQuery<TripItem[]>({
-    queryKey: ["/api/my-trips?phone=01012345678"],
+    queryKey: [`/api/my-trips?phone=${encodeURIComponent(phone)}`],
     staleTime: 10000,
+    enabled: !!phone,
   });
 
   const filtered = (() => {
@@ -118,7 +121,7 @@ export default function TripsTab() {
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
-            onRefresh={() => queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] })}
+            onRefresh={() => queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(phone)}`] })}
             tintColor={Colors.primary}
           />
         }

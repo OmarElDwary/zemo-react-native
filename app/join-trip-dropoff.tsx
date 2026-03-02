@@ -17,6 +17,7 @@ import * as Haptics from "expo-haptics";
 import { useState } from "react";
 import { apiRequest } from "@/lib/query-client";
 import Colors from "@/constants/colors";
+import { useUser } from "@/contexts/UserContext";
 
 const RECENT_DROPOFF_HUBS = [
   { id: "1", name: "Maadi Residential", address: "Street 9, Maadi, Cairo" },
@@ -28,6 +29,7 @@ export default function JoinTripDropoffScreen() {
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
+  const { phone, firstName, lastName } = useUser();
 
   const params = useLocalSearchParams<{
     tripId: string;
@@ -47,8 +49,8 @@ export default function JoinTripDropoffScreen() {
     setSubmitError("");
     try {
       await apiRequest("POST", `/api/trips/${params.tripId}/join-request`, {
-        requesterPhone: "01012345678",
-        requesterName: "John Doe",
+        requesterPhone: phone,
+        requesterName: `${firstName} ${lastName}`.trim(),
         pickup: params.pickup,
         dropoff: dropoff.trim() || "My Destination",
       });

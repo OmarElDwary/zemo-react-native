@@ -14,6 +14,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useQuery } from "@tanstack/react-query";
 import Colors from "@/constants/colors";
+import { useUser } from "@/contexts/UserContext";
 
 const MENU_SECTIONS = [
   {
@@ -40,13 +41,15 @@ const MENU_SECTIONS = [
 export default function ProfileTab() {
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
+  const { phone, firstName, lastName, logout } = useUser();
 
   const { data: stats, isLoading: statsLoading } = useQuery<{
     tripCount: number;
     driverCount: number;
     riderCount: number;
   }>({
-    queryKey: ["/api/user-stats?phone=01012345678"],
+    queryKey: [`/api/user-stats?phone=${encodeURIComponent(phone)}`],
+    enabled: !!phone,
   });
 
   return (
@@ -63,9 +66,9 @@ export default function ProfileTab() {
       >
         <View style={styles.profileHeader}>
           <View style={styles.avatarLarge}>
-            <Text style={styles.avatarLargeText}>JD</Text>
+            <Text style={styles.avatarLargeText}>{(firstName?.[0] || "").toUpperCase()}{(lastName?.[0] || "").toUpperCase()}</Text>
           </View>
-          <Text style={styles.profileName}>John Doe</Text>
+          <Text style={styles.profileName}>{firstName} {lastName}</Text>
           <Text style={styles.profileType}>Personal Account</Text>
 
           <View style={styles.statsRow}>
@@ -135,8 +138,9 @@ export default function ProfileTab() {
         ))}
 
         <Pressable
-          onPress={() => {
+          onPress={async () => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            await logout();
             router.replace("/");
           }}
           style={({ pressed }) => [

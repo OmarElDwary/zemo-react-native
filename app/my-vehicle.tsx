@@ -7,6 +7,7 @@ import {
   Platform,
   ScrollView,
   Modal,
+  ActivityIndicator,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
@@ -14,18 +15,23 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import Colors from "@/constants/colors";
+import { useUser } from "@/contexts/UserContext";
+import { apiRequest, queryClient } from "@/lib/query-client";
 
 type VehicleType = "Car" | "Micro" | "Mini" | "Bus";
 
 interface Vehicle {
   id: string;
+  ownerPhone: string;
   name: string;
   plateLetters: string;
   plateNumbers: string;
   seats: string;
   type: VehicleType;
   isDefault: boolean;
+  createdAt: string;
 }
 
 const VEHICLE_TYPE_ICONS: Record<VehicleType, { name: string; family: "mci" | "feather" }> = {
@@ -37,27 +43,6 @@ const VEHICLE_TYPE_ICONS: Record<VehicleType, { name: string; family: "mci" | "f
 
 const VEHICLE_TYPES: VehicleType[] = ["Car", "Micro", "Mini", "Bus"];
 
-const INITIAL_VEHICLES: Vehicle[] = [
-  {
-    id: "1",
-    name: "Toyota Hiace",
-    plateLetters: "أ ب ج",
-    plateNumbers: "1234",
-    seats: "8",
-    type: "Micro",
-    isDefault: true,
-  },
-  {
-    id: "2",
-    name: "Hyundai H1",
-    plateLetters: "س ص ط",
-    plateNumbers: "5678",
-    seats: "6",
-    type: "Mini",
-    isDefault: false,
-  },
-];
-
 function VehicleIcon({ type, size, color }: { type: VehicleType; size: number; color: string }) {
   const icon = VEHICLE_TYPE_ICONS[type];
   return <MaterialCommunityIcons name={icon.name as any} size={size} color={color} />;
@@ -66,8 +51,15 @@ function VehicleIcon({ type, size, color }: { type: VehicleType; size: number; c
 export default function MyVehicleScreen() {
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
+  const { phone } = useUser();
 
-  const [vehicles, setVehicles] = useState<Vehicle[]>(INITIAL_VEHICLES);
+  const vehiclesQuery = useQuery<Vehicle[]>({
+    queryKey: [`/api/vehicles?phone=${encodeURIComponent(phone)}`],
+    enabled: !!phone,
+  });
+
+  const vehicles = vehiclesQuery.data ?? [];
+
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -77,6 +69,33 @@ export default function MyVehicleScreen() {
   const [seats, setSeats] = useState("");
   const [vehicleType, setVehicleType] = useState<VehicleType>("Car");
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+
+  const createMutation = useMutation({
+    mutationFn: async (data: { ownerPhone: string; name: string; plateLetters: string; plateNumbers: string; seats: string; type: VehicleType; isDefault: boolean }) => {
+      await apiRequest("POST", "/api/vehicles", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, ...data }: { id: string; name?: string; plateLetters?: string; plateNumbers?: string; seats?: string; type?: VehicleType; isDefault?: boolean }) => {
+      await apiRequest("PATCH", `/api/vehicles/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/vehicles/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+    },
+  });
 
   const resetForm = () => {
     setVehicleName("");
@@ -117,24 +136,24 @@ export default function MyVehicleScreen() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
     if (editingId) {
-      setVehicles((prev) =>
-        prev.map((v) =>
-          v.id === editingId
-            ? { ...v, name: vehicleName.trim(), plateLetters: plateLetters.trim(), plateNumbers: plateNumbers.trim(), seats: seats || "4", type: vehicleType }
-            : v
-        )
-      );
+      updateMutation.mutate({
+        id: editingId,
+        name: vehicleName.trim(),
+        plateLetters: plateLetters.trim(),
+        plateNumbers: plateNumbers.trim(),
+        seats: seats || "4",
+        type: vehicleType,
+      });
     } else {
-      const newVehicle: Vehicle = {
-        id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
+      createMutation.mutate({
+        ownerPhone: phone,
         name: vehicleName.trim(),
         plateLetters: plateLetters.trim(),
         plateNumbers: plateNumbers.trim(),
         seats: seats || "4",
         type: vehicleType,
         isDefault: vehicles.length === 0,
-      };
-      setVehicles((prev) => [...prev, newVehicle]);
+      });
     }
 
     setShowAddForm(false);
@@ -148,13 +167,14 @@ export default function MyVehicleScreen() {
 
   const confirmDelete = () => {
     if (deleteConfirmId) {
-      setVehicles((prev) => prev.filter((v) => v.id !== deleteConfirmId));
+      deleteMutation.mutate(deleteConfirmId);
       if (editingId === deleteConfirmId) closeForm();
       setDeleteConfirmId(null);
     }
   };
 
-  const canSave = vehicleName.trim() && plateLetters.trim() && plateNumbers.trim();
+  const isSaving = createMutation.isPending || updateMutation.isPending;
+  const canSave = vehicleName.trim() && plateLetters.trim() && plateNumbers.trim() && !isSaving;
 
   return (
     <View style={styles.container}>
@@ -321,7 +341,12 @@ export default function MyVehicleScreen() {
         )}
 
         <View style={styles.vehicleList}>
-          {vehicles.length === 0 && (
+          {vehiclesQuery.isLoading && (
+            <View style={styles.emptyState}>
+              <ActivityIndicator size="large" color={Colors.primary} />
+            </View>
+          )}
+          {!vehiclesQuery.isLoading && vehicles.length === 0 && (
             <View style={styles.emptyState}>
               <MaterialCommunityIcons name="car-off" size={40} color={Colors.textMuted} />
               <Text style={styles.emptyText}>No vehicles added yet</Text>

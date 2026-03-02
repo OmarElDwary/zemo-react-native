@@ -8,6 +8,7 @@ import {
   Platform,
   ActivityIndicator,
   Keyboard,
+  Alert,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
@@ -16,9 +17,12 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import Colors from "@/constants/colors";
+import { apiRequest } from "@/lib/query-client";
+import { useUser } from "@/contexts/UserContext";
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
+  const { login } = useUser();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -60,13 +64,37 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     Keyboard.dismiss();
+    const isPhoneValid = validatePhone(phone);
+    const isPasswordValid = validatePassword(password);
+    if (!isPhoneValid || !isPasswordValid) return;
+
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      const res = await apiRequest("POST", "/api/auth/login", {
+        phone: phone.replace(/\D/g, ""),
+        password,
+      });
+      const userData = await res.json();
+      await login(userData.phone, userData.firstName || "", userData.lastName || "");
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace("/(tabs)");
-    }, 1500);
+    } catch (err: any) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      let message = "Login failed. Please try again.";
+      try {
+        const raw = err?.message?.includes(": ")
+          ? err.message.split(": ").slice(1).join(": ")
+          : err?.message;
+        const parsed = JSON.parse(raw);
+        if (parsed?.error) message = parsed.error;
+      } catch {
+        if (err?.message) message = err.message;
+      }
+      Alert.alert("Login Error", message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (

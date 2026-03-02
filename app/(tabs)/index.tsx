@@ -17,6 +17,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
 import Colors from "@/constants/colors";
+import { useUser } from "@/contexts/UserContext";
 
 interface TripItem {
   id: string;
@@ -56,10 +57,12 @@ function getScheduleLabel(trip: TripItem): string {
 export default function HomeTab() {
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
+  const { phone, firstName, lastName } = useUser();
 
   const { data: trips = [], isLoading, isRefetching } = useQuery<TripItem[]>({
-    queryKey: ["/api/my-trips?phone=01012345678"],
+    queryKey: [`/api/my-trips?phone=${encodeURIComponent(phone)}`],
     staleTime: 10000,
+    enabled: !!phone,
   });
 
   const greeting = useMemo(() => getGreeting(), []);
@@ -91,7 +94,7 @@ export default function HomeTab() {
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
-            onRefresh={() => queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] })}
+            onRefresh={() => queryClient.invalidateQueries({ queryKey: [`/api/my-trips?phone=${encodeURIComponent(phone)}`] })}
             tintColor={Colors.primary}
           />
         }
@@ -99,7 +102,7 @@ export default function HomeTab() {
         <View style={styles.topRow}>
           <View>
             <Text style={styles.greeting}>{greeting}</Text>
-            <Text style={styles.userName}>John</Text>
+            <Text style={styles.userName}>{firstName || "User"}</Text>
           </View>
           <Pressable
             onPress={() => {
@@ -107,7 +110,7 @@ export default function HomeTab() {
             }}
             style={styles.avatarBtn}
           >
-            <Text style={styles.avatarText}>JD</Text>
+            <Text style={styles.avatarText}>{(firstName?.[0] || "").toUpperCase()}{(lastName?.[0] || "").toUpperCase()}</Text>
           </Pressable>
         </View>
 

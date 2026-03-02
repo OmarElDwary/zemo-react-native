@@ -17,6 +17,7 @@ import { useState } from "react";
 import { getApiUrl, apiRequest } from "@/lib/query-client";
 import { router } from "expo-router";
 import Colors from "@/constants/colors";
+import { useUser } from "@/contexts/UserContext";
 
 type TripType = "one-way" | "round-trip" | null;
 type ScheduleType = "now" | "scheduled" | "draft" | "recurring" | null;
@@ -66,6 +67,7 @@ const RECENT_DROPOFF_HUBS = [
 export default function CreateTripTab() {
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
+  const { phone, firstName, lastName } = useUser();
 
   const [step, setStep] = useState(1);
 
@@ -260,8 +262,8 @@ export default function CreateTripTab() {
         returnTime,
         returnEndTime,
         joinCode,
-        organizerPhone: "01012345678",
-        organizerName: "John Doe",
+        organizerPhone: phone,
+        organizerName: `${firstName} ${lastName}`.trim(),
       };
 
       await apiRequest("POST", "/api/trips", tripData);

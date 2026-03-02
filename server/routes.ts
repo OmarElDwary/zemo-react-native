@@ -295,6 +295,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(result);
   });
 
+  app.patch("/api/trips/:id/vehicles/:vehicleId", async (req, res) => {
+    const { id, vehicleId } = req.params;
+    const { name, seats } = req.body;
+    const updates: any = {};
+    if (name !== undefined) updates.name = name;
+    if (seats !== undefined) updates.seats = seats;
+    const trip = await storage.updateVehicle(id, vehicleId, updates);
+    if (!trip) {
+      return res.status(404).json({ error: "Trip or vehicle not found" });
+    }
+    res.json({ success: true });
+  });
+
+  app.get("/api/user-stats", async (req, res) => {
+    const phone = req.query.phone as string;
+    if (!phone) {
+      return res.status(400).json({ error: "Phone is required" });
+    }
+    const normalizedPhone = phone.replace(/\D/g, "");
+
+    const organized = await storage.getTripsByOrganizer(phone);
+    const tripCount = organized.length;
+
+    const allTrips = await storage.getAllTrips();
+    let driverCount = 0;
+    for (const trip of allTrips) {
+      const isDriver = trip.driverAssignments.some(
+        (da) => da.driverPhone.replace(/\D/g, "") === normalizedPhone
+      );
+      if (isDriver) driverCount++;
+    }
+
+    const joinRequests = await storage.getJoinRequestsByPhone(phone);
+    const riderCount = joinRequests.filter((r) => r.status === "accepted").length;
+
+    res.json({ tripCount, driverCount, riderCount });
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

@@ -5,47 +5,77 @@ import {
   Pressable,
   Platform,
   ScrollView,
+  ActivityIndicator,
+  RefreshControl,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { queryClient } from "@/lib/query-client";
 import Colors from "@/constants/colors";
 
-const SAMPLE_TRIPS = [
-  {
-    id: "1",
-    title: "Cairo Airport Pickup",
-    date: "Today, 3:30 PM",
-    stops: 3,
-    riders: 5,
-    status: "active" as const,
-  },
-  {
-    id: "2",
-    title: "Weekend Beach Trip",
-    date: "Sat, Feb 14",
-    stops: 4,
-    riders: 8,
-    status: "upcoming" as const,
-  },
-  {
-    id: "3",
-    title: "Office Commute",
-    date: "Mon, Feb 16",
-    stops: 6,
-    riders: 12,
-    status: "upcoming" as const,
-  },
-];
+interface TripItem {
+  id: string;
+  name: string;
+  type: string;
+  pickupHub: string;
+  dropoffHub: string;
+  stopPoints: any[];
+  vehicles: any[];
+  driverAssignments: any[];
+  scheduleType: string;
+  scheduleDate: string;
+  scheduleTime: string;
+  joinCode: string;
+  organizerName: string;
+  role: string;
+  status: string;
+  createdAt: string;
+}
+
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+function getScheduleLabel(trip: TripItem): string {
+  if (trip.scheduleType === "now") return "Starting now";
+  if (trip.scheduleType === "scheduled") {
+    return `${trip.scheduleDate || "Date TBD"} at ${trip.scheduleTime || "Time TBD"}`;
+  }
+  if (trip.scheduleType === "recurring") return `Daily at ${trip.scheduleTime || "Time TBD"}`;
+  return "Draft";
+}
 
 export default function HomeTab() {
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
-  const activeTrip = SAMPLE_TRIPS.find((t) => t.status === "active");
-  const upcomingTrips = SAMPLE_TRIPS.filter((t) => t.status === "upcoming");
+  const { data: trips = [], isLoading, isRefetching } = useQuery<TripItem[]>({
+    queryKey: ["/api/my-trips?phone=01012345678"],
+    staleTime: 10000,
+  });
+
+  const greeting = useMemo(() => getGreeting(), []);
+
+  const activeTrip = trips.find((t) => t.scheduleType === "now" && t.status !== "completed");
+  const upcomingTrips = trips.filter(
+    (t) => t.scheduleType !== "now" && t.status !== "completed"
+  );
+
+  const totalRiders = (trip: TripItem) => {
+    return (trip.driverAssignments?.length || 0) + (trip.vehicles?.reduce((sum: number, v: any) => sum + (v.seats || 0), 0) || 0);
+  };
+
+  const totalStops = (trip: TripItem) => {
+    return (trip.stopPoints?.length || 0) + 2;
+  };
 
   return (
     <View style={styles.container}>
@@ -58,10 +88,17 @@ export default function HomeTab() {
           { paddingTop: (insets.top || webTopInset) + 12 },
         ]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] })}
+            tintColor={Colors.primary}
+          />
+        }
       >
         <View style={styles.topRow}>
           <View>
-            <Text style={styles.greeting}>Good afternoon</Text>
+            <Text style={styles.greeting}>{greeting}</Text>
             <Text style={styles.userName}>John</Text>
           </View>
           <Pressable
@@ -124,78 +161,102 @@ export default function HomeTab() {
           </Pressable>
         </View>
 
-        {activeTrip && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Active Now</Text>
-            <Pressable
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push(`/trip/${activeTrip.id}`);
-              }}
-              style={({ pressed }) => [
-                styles.activeCard,
-                pressed && styles.cardPressed,
-              ]}
-            >
-              <View style={styles.activeDot} />
-              <View style={styles.cardContent}>
-                <Text style={styles.cardTitle}>{activeTrip.title}</Text>
-                <Text style={styles.cardTime}>{activeTrip.date}</Text>
-                <View style={styles.cardMeta}>
-                  <View style={styles.metaItem}>
-                    <Feather name="map-pin" size={13} color={Colors.textMuted} />
-                    <Text style={styles.metaText}>{activeTrip.stops} stops</Text>
+        {isLoading ? (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator color={Colors.primary} size="large" />
+          </View>
+        ) : trips.length === 0 ? (
+          <View style={styles.emptyWrap}>
+            <Feather name="navigation" size={32} color={Colors.textMuted} />
+            <Text style={styles.emptyTitle}>No trips yet</Text>
+            <Text style={styles.emptySubtitle}>
+              Create a trip or join one using a trip code
+            </Text>
+          </View>
+        ) : (
+          <>
+            {activeTrip && (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Active Now</Text>
+                <Pressable
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    router.push(`/trip/${activeTrip.id}`);
+                  }}
+                  style={({ pressed }) => [
+                    styles.activeCard,
+                    pressed && styles.cardPressed,
+                  ]}
+                >
+                  <View style={styles.activeDot} />
+                  <View style={styles.cardContent}>
+                    <Text style={styles.cardTitle}>{activeTrip.name}</Text>
+                    <Text style={styles.cardTime}>{getScheduleLabel(activeTrip)}</Text>
+                    <View style={styles.cardMeta}>
+                      <View style={styles.metaItem}>
+                        <Feather name="map-pin" size={13} color={Colors.textMuted} />
+                        <Text style={styles.metaText}>{totalStops(activeTrip)} stops</Text>
+                      </View>
+                      <View style={styles.metaItem}>
+                        <Feather name="truck" size={13} color={Colors.textMuted} />
+                        <Text style={styles.metaText}>{activeTrip.vehicles?.length || 0} vehicles</Text>
+                      </View>
+                    </View>
                   </View>
-                  <View style={styles.metaItem}>
-                    <Feather name="users" size={13} color={Colors.textMuted} />
-                    <Text style={styles.metaText}>{activeTrip.riders} riders</Text>
-                  </View>
+                  <Feather name="chevron-right" size={20} color={Colors.textMuted} />
+                </Pressable>
+              </View>
+            )}
+
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>
+                  {upcomingTrips.length > 0 ? "Upcoming Trips" : "My Trips"}
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    router.push("/(tabs)/trips");
+                  }}
+                >
+                  <Text style={styles.seeAll}>See all</Text>
+                </Pressable>
+              </View>
+
+              {upcomingTrips.length === 0 ? (
+                <View style={styles.emptySection}>
+                  <Text style={styles.emptySectionText}>No upcoming trips</Text>
                 </View>
-              </View>
-              <Feather name="chevron-right" size={20} color={Colors.textMuted} />
-            </Pressable>
-          </View>
+              ) : (
+                upcomingTrips.map((trip) => (
+                  <Pressable
+                    key={trip.id}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      router.push(`/trip/${trip.id}`);
+                    }}
+                    style={({ pressed }) => [
+                      styles.tripCard,
+                      pressed && styles.cardPressed,
+                    ]}
+                  >
+                    <View style={styles.tripIconWrap}>
+                      <Feather name="map" size={20} color={Colors.primary} />
+                    </View>
+                    <View style={styles.tripInfo}>
+                      <Text style={styles.tripTitle}>{trip.name}</Text>
+                      <Text style={styles.tripDate}>{getScheduleLabel(trip)}</Text>
+                    </View>
+                    <View style={styles.tripStats}>
+                      <Text style={styles.tripStatNum}>{trip.vehicles?.length || 0}</Text>
+                      <Feather name="truck" size={14} color={Colors.textMuted} />
+                    </View>
+                  </Pressable>
+                ))
+              )}
+            </View>
+          </>
         )}
-
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Upcoming Trips</Text>
-            <Pressable
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push("/(tabs)/trips");
-              }}
-            >
-              <Text style={styles.seeAll}>See all</Text>
-            </Pressable>
-          </View>
-
-          {upcomingTrips.map((trip) => (
-            <Pressable
-              key={trip.id}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push(`/trip/${trip.id}`);
-              }}
-              style={({ pressed }) => [
-                styles.tripCard,
-                pressed && styles.cardPressed,
-              ]}
-            >
-              <View style={styles.tripIconWrap}>
-                <Feather name="map" size={20} color={Colors.primary} />
-              </View>
-              <View style={styles.tripInfo}>
-                <Text style={styles.tripTitle}>{trip.title}</Text>
-                <Text style={styles.tripDate}>{trip.date}</Text>
-              </View>
-              <View style={styles.tripStats}>
-                <Text style={styles.tripStatNum}>{trip.riders}</Text>
-                <Feather name="users" size={14} color={Colors.textMuted} />
-              </View>
-            </Pressable>
-          ))}
-        </View>
 
         <View style={{ height: 20 }} />
       </ScrollView>
@@ -272,6 +333,36 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "Outfit_500Medium",
     color: Colors.textSecondary,
+  },
+  loadingWrap: {
+    paddingVertical: 60,
+    alignItems: "center",
+  },
+  emptyWrap: {
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 60,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontFamily: "Outfit_600SemiBold",
+    color: Colors.text,
+    marginTop: 4,
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textMuted,
+    textAlign: "center",
+  },
+  emptySection: {
+    paddingVertical: 20,
+    alignItems: "center",
+  },
+  emptySectionText: {
+    fontSize: 14,
+    fontFamily: "Outfit_400Regular",
+    color: Colors.textMuted,
   },
   section: {
     marginBottom: 28,

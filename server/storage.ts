@@ -90,6 +90,7 @@ export interface IStorage {
   removeVehicle(tripId: string, vehicleId: string): Promise<Trip | undefined>;
   addDriverAssignment(tripId: string, assignment: Omit<Trip["driverAssignments"][0], "id">): Promise<Trip | undefined>;
   addVehicle(tripId: string, vehicle: Omit<Trip["vehicles"][0], "id">): Promise<Trip | undefined>;
+  updateVehicle(tripId: string, vehicleId: string, updates: Partial<Omit<Trip["vehicles"][0], "id">>): Promise<Trip | undefined>;
   createJoinRequest(req: Omit<JoinRequest, "id" | "createdAt" | "status">): Promise<JoinRequest>;
   getJoinRequestsForTrip(tripId: string): Promise<JoinRequest[]>;
   getJoinRequestsByPhone(phone: string): Promise<JoinRequest[]>;
@@ -478,6 +479,16 @@ export class MemStorage implements IStorage {
     if (!trip) return undefined;
     const id = "v-" + Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
     trip.vehicles.push({ ...vehicle, id });
+    this.trips.set(tripId, trip);
+    return trip;
+  }
+
+  async updateVehicle(tripId: string, vehicleId: string, updates: Partial<Omit<Trip["vehicles"][0], "id">>): Promise<Trip | undefined> {
+    const trip = this.trips.get(tripId);
+    if (!trip) return undefined;
+    const idx = trip.vehicles.findIndex((v) => v.id === vehicleId);
+    if (idx === -1) return undefined;
+    trip.vehicles[idx] = { ...trip.vehicles[idx], ...updates };
     this.trips.set(tripId, trip);
     return trip;
   }

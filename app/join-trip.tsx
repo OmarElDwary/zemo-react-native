@@ -56,6 +56,8 @@ export default function JoinTripScreen() {
       setTripInfo(data);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err: any) {
+      setCodeError(err.message || "Failed to find trip. Please check the code.");
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setIsLoading(false);
     }

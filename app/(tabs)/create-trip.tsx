@@ -840,9 +840,9 @@ export default function CreateTripTab() {
                                 showsHorizontalScrollIndicator={false}
                                 contentContainerStyle={styles.segmentChips}
                               >
-                                {allRoutePoints.map((p) => (
+                                {allRoutePoints.map((p, i) => (
                                   <Pressable
-                                    key={`from-${p}`}
+                                    key={`from-${i}`}
                                     onPress={() => {
                                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                                       updateAssignment(assignment.id, "segmentFrom", p);
@@ -872,9 +872,9 @@ export default function CreateTripTab() {
                                 showsHorizontalScrollIndicator={false}
                                 contentContainerStyle={styles.segmentChips}
                               >
-                                {allRoutePoints.map((p) => (
+                                {allRoutePoints.map((p, i) => (
                                   <Pressable
-                                    key={`to-${p}`}
+                                    key={`to-${i}`}
                                     onPress={() => {
                                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                                       updateAssignment(assignment.id, "segmentTo", p);

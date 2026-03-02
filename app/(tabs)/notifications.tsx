@@ -6,13 +6,14 @@ import {
   Platform,
   ScrollView,
 } from "react-native";
+import { useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
 
-const NOTIFICATIONS = [
+const INITIAL_NOTIFICATIONS = [
   {
     id: "1",
     type: "trip" as const,
@@ -56,10 +57,23 @@ const NOTIFICATIONS = [
 ];
 
 export default function NotificationsTab() {
+  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
-  const unreadCount = NOTIFICATIONS.filter((n) => !n.read).length;
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  const markAllAsRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const markNotificationAsRead = (id: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+    );
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
 
   const iconForType = (type: string) => {
     switch (type) {
@@ -118,9 +132,7 @@ export default function NotificationsTab() {
 
         {unreadCount > 0 && (
           <Pressable
-            onPress={() =>
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-            }
+            onPress={markAllAsRead}
             style={styles.markAllBtn}
           >
             <Text style={styles.markAllText}>Mark all as read</Text>
@@ -128,12 +140,10 @@ export default function NotificationsTab() {
         )}
 
         <View style={styles.notifList}>
-          {NOTIFICATIONS.map((notif) => (
+          {notifications.map((notif) => (
             <Pressable
               key={notif.id}
-              onPress={() =>
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-              }
+              onPress={() => markNotificationAsRead(notif.id)}
               style={({ pressed }) => [
                 styles.notifCard,
                 !notif.read && styles.notifUnread,

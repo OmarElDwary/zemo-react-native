@@ -54,8 +54,8 @@ export default function JoinTripDropoffScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setSubmitted(true);
     } catch (err: any) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setSubmitted(true);
+      setSubmitError(err.message || "Failed to send join request. Please try again.");
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setIsSubmitting(false);
     }

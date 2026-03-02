@@ -5,45 +5,34 @@ import {
   Pressable,
   Platform,
   ScrollView,
+  ActivityIndicator,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { useQuery } from "@tanstack/react-query";
 import Colors from "@/constants/colors";
 
 const MENU_SECTIONS = [
   {
     title: "Account",
     items: [
-      { icon: "user" as const, label: "Edit Profile", route: "/edit-profile" },
       { icon: "phone" as const, label: "Phone Number", value: "+20 1XX XXX XXXX" },
-      { icon: "shield" as const, label: "Change Password", route: "/change-password" },
     ],
   },
   {
     title: "Trips",
     items: [
-      { icon: "map" as const, label: "Trip History", route: "/trip-history" },
-      { icon: "star" as const, label: "Saved Routes", route: "/saved-routes" },
       { icon: "truck" as const, label: "My Vehicles", route: "/my-vehicle" },
     ],
   },
   {
     title: "Preferences",
     items: [
-      { icon: "bell" as const, label: "Notifications", route: "/notif-settings" },
       { icon: "globe" as const, label: "Language", value: "English" },
       { icon: "moon" as const, label: "Appearance", value: "Dark" },
-    ],
-  },
-  {
-    title: "Support",
-    items: [
-      { icon: "help-circle" as const, label: "Help Center", route: "/help" },
-      { icon: "message-circle" as const, label: "Contact Us", route: "/contact" },
-      { icon: "info" as const, label: "About Zemo", route: "/about" },
     ],
   },
 ];
@@ -51,6 +40,14 @@ const MENU_SECTIONS = [
 export default function ProfileTab() {
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
+
+  const { data: stats, isLoading: statsLoading } = useQuery<{
+    tripCount: number;
+    driverCount: number;
+    riderCount: number;
+  }>({
+    queryKey: ["/api/user-stats?phone=01012345678"],
+  });
 
   return (
     <View style={styles.container}>
@@ -72,20 +69,26 @@ export default function ProfileTab() {
           <Text style={styles.profileType}>Personal Account</Text>
 
           <View style={styles.statsRow}>
-            <View style={styles.statBox}>
-              <Text style={styles.statNumber}>12</Text>
-              <Text style={styles.statLabel}>Trips</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statBox}>
-              <Text style={styles.statNumber}>3</Text>
-              <Text style={styles.statLabel}>As Driver</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statBox}>
-              <Text style={styles.statNumber}>48</Text>
-              <Text style={styles.statLabel}>Rides</Text>
-            </View>
+            {statsLoading ? (
+              <ActivityIndicator color={Colors.primary} />
+            ) : (
+              <>
+                <View style={styles.statBox}>
+                  <Text style={styles.statNumber}>{stats?.tripCount ?? 0}</Text>
+                  <Text style={styles.statLabel}>Trips</Text>
+                </View>
+                <View style={styles.statDivider} />
+                <View style={styles.statBox}>
+                  <Text style={styles.statNumber}>{stats?.driverCount ?? 0}</Text>
+                  <Text style={styles.statLabel}>As Driver</Text>
+                </View>
+                <View style={styles.statDivider} />
+                <View style={styles.statBox}>
+                  <Text style={styles.statNumber}>{stats?.riderCount ?? 0}</Text>
+                  <Text style={styles.statLabel}>Rides</Text>
+                </View>
+              </>
+            )}
           </View>
         </View>
 

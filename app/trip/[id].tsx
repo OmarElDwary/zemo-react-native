@@ -220,6 +220,19 @@ export default function TripDetailScreen() {
     },
   });
 
+  const updateVehicleMutation = useMutation({
+    mutationFn: async (data: { vehicleId: string; name: string; seats: number }) => {
+      await apiRequest("PATCH", `/api/trips/${id}/vehicles/${data.vehicleId}`, { name: data.name, seats: data.seats });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trips", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/my-trips?phone=01012345678"] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setEditVehicleModal(false);
+      setEditingVehicleIndex(null);
+    },
+  });
+
   const addVehicleMutation = useMutation({
     mutationFn: async (data: { name: string; seats: number }) => {
       await apiRequest("POST", `/api/trips/${id}/add-vehicle`, data);
@@ -445,6 +458,11 @@ export default function TripDetailScreen() {
   const handleEditTrip = () => {
     setOptionsMenuVisible(false);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (Platform.OS === "web") {
+      alert("Edit trip is not yet available. You can edit vehicles and drivers from the trip detail page.");
+    } else {
+      Alert.alert("Coming Soon", "Edit trip is not yet available. You can edit vehicles and drivers from the trip detail page.");
+    }
   };
 
   if (isLoading) {
@@ -1106,8 +1124,13 @@ export default function TripDetailScreen() {
               </Pressable>
               <Pressable
                 onPress={() => {
-                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                  setEditVehicleModal(false);
+                  if (editingVehicleIndex === null || !trip) return;
+                  const vehicle = trip.vehicles[editingVehicleIndex];
+                  updateVehicleMutation.mutate({
+                    vehicleId: vehicle.id,
+                    name: editVehicleName,
+                    seats: parseInt(editVehicleSeats) || 0,
+                  });
                 }}
                 style={({ pressed }) => [styles.modalSaveBtn, pressed && styles.btnPressed]}
               >

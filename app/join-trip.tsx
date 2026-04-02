@@ -42,26 +42,49 @@ export default function JoinTripScreen() {
   const [isLoading, setIsLoading] = useState(false);
 
   const handleLookup = async () => {
-    const code = joinCode.trim().toUpperCase();
-    if (!code) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      return;
-    }
+  const code = joinCode.trim().toUpperCase();
+  if (!code) {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    return;
+  }
 
-    setCodeError("");
-    setIsLoading(true);
-    try {
-      const res = await apiRequest("GET", `/api/trips/lookup?code=${encodeURIComponent(code)}`);
-      const data = await res.json();
-      setTripInfo(data);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (err: any) {
-      setCodeError(err.message || "Failed to find trip. Please check the code.");
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  setCodeError("");
+  setIsLoading(true);
+
+  // TEMP MOCK FOR TESTING - remove when backend is ready
+  if (code === "TEST01") {
+    const mockTrip: TripInfo = {
+      id: "mock-trip-1",
+      name: "Test Join Trip - Nasr City to Smart Village",
+      type: "one-way",
+      pickupHub: "Nasr City Hub",
+      dropoffHub: "Smart Village Tech Park",
+      scheduleType: "scheduled",
+      scheduleDate: "2026-04-02",
+      scheduleTime: "08:00 AM",
+      organizerName: "Alex Morgan",
+      riders: 2,
+      seats: 14,
+    };
+    setTripInfo(mockTrip);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setIsLoading(false);
+    return;
+  }
+
+  // Original API call below (comment out if you want mock only)
+  try {
+    const res = await apiRequest("GET", `/api/trips/lookup?code=${encodeURIComponent(code)}`);
+    const data = await res.json();
+    setTripInfo(data);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  } catch (err: any) {
+    setCodeError(err.message || "Failed to find trip. Please check the code.");
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   const handleJoin = () => {
     if (!tripInfo) return;

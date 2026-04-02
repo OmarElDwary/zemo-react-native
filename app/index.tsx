@@ -69,12 +69,11 @@ export default function IntroScreen() {
 
   const handleContinue = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    router.push("/login");
+    router.push("/(tabs)");
   };
 
-  if (!isLoading && isLoggedIn) {
-    return <Redirect href="/(tabs)" />;
-  }
+  if (isLoading) return null;
+  if (!isLoggedIn) return <Redirect href="/(tabs)" />;
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
